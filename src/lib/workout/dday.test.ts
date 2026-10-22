@@ -38,6 +38,6 @@ describe('formatDday', () => {
 
 describe('EVENT', () => {
   it('어반웨이브 대회일은 2026-10-18', () => {
-    expect(EVENT).toEqual({ name: 'Urban Wave', date: '2026-10-18' })
+    expect(EVENT).toEqual({ name: 'MBN 마라톤', date: '2026-11-15' })
   })
 })
