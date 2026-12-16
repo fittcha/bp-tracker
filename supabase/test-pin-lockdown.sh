@@ -51,6 +51,7 @@ check "기존 PIN 맞음" t "$(anon "select verify_pin('$U1','1234')")"
 check "기존 PIN 틀림" f "$(anon "select verify_pin('$U1','0000')")"
 check "이미 PIN 있으면 set_pin 거부" f "$(anon "select set_pin('$U1','9999')")"
 check "숫자 4자리 아니면 거부" f "$(anon "select set_pin('$U2','12a4')")"
+check "null PIN 거부" f "$(anon "select set_pin('$U2',null)")"
 check "PIN 없는 사용자 첫 설정" t "$(anon "select set_pin('$U2','5678')")"
 check "설정한 PIN 확인" t "$(anon "select verify_pin('$U2','5678')")"
 for i in 1 2 3 4 5; do anon "select verify_pin('$U2','0000')" >/dev/null; done

@@ -24,7 +24,7 @@ grant update (avatar_url) on public.users to anon, authenticated;
 create or replace function public.set_pin(p_user_id uuid, p_pin text)
 returns boolean language plpgsql security definer set search_path = '' as $$
 begin
-  if p_pin !~ '^[0-9]{4}$' then return false; end if;
+  if p_pin is null or p_pin !~ '^[0-9]{4}$' then return false; end if;
   update public.users
      set pin_hash = extensions.crypt(p_pin, extensions.gen_salt('bf'))
    where id = p_user_id and active and pin_hash is null;
