@@ -34,7 +34,7 @@ export default function LoginPage() {
         return
       }
       setUser(found)
-      if (found.pin_hash === null) {
+      if (!found.has_pin) {
         setStep('pin-setup')
       } else {
         setStep('pin-verify')
@@ -67,7 +67,7 @@ export default function LoginPage() {
     if (!user) return
     try {
       await setUserPin(user.id, pin)
-      completeLogin({ ...user, pin_hash: pin })
+      completeLogin(user)
     } catch {
       setPinError(true)
     }

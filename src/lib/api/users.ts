@@ -4,17 +4,20 @@ import { isBlankQuery } from '@/lib/workout/share-payload'
 export interface User {
   id: string
   username: string
-  pin_hash: string | null
+  has_pin: boolean
   created_by: string | null
   created_at: string
   active?: boolean
   avatar_url?: string | null
 }
 
+// pin_hash는 anon이 못 읽는다(migration-pin-lockdown.sql). '*' 금지.
+const USER_COLS = 'id, username, created_by, created_at, active, avatar_url, has_pin'
+
 export async function getUserByUsername(username: string): Promise<User | null> {
   const { data, error } = await supabase
     .from('users')
-    .select('*')
+    .select(USER_COLS)
     .eq('username', username)
     .eq('active', true) // 비활성(소프트 삭제) 유저는 로그인 불가
     .single()
@@ -27,7 +30,7 @@ export async function searchUsersByUsername(query: string, excludeId: string): P
   if (isBlankQuery(query)) return []
   const { data, error } = await supabase
     .from('users')
-    .select('*')
+    .select(USER_COLS)
     .ilike('username', `%${query.trim()}%`)
     .eq('active', true)
     .neq('id', excludeId)
@@ -37,32 +40,18 @@ export async function searchUsersByUsername(query: string, excludeId: string): P
   return (data ?? []) as User[]
 }
 
+// 처음 한 번만 설정된다(이미 있으면 실패).
 export async function setUserPin(userId: string, pin: string) {
-  const { error } = await supabase
-    .from('users')
-    .update({ pin_hash: pin })
-    .eq('id', userId)
+  const { data, error } = await supabase.rpc('set_pin', { p_user_id: userId, p_pin: pin })
   if (error) throw error
+  if (!data) throw new Error('PIN 설정 실패')
 }
 
+// 5번 틀리면 15분 동안 false.
 export async function verifyPin(userId: string, pin: string): Promise<boolean> {
-  const { data, error } = await supabase
-    .from('users')
-    .select('pin_hash')
-    .eq('id', userId)
-    .single()
+  const { data, error } = await supabase.rpc('verify_pin', { p_user_id: userId, p_pin: pin })
   if (error) throw error
-  return data.pin_hash === pin
-}
-
-export async function createUser(username: string, createdBy: string | null): Promise<User> {
-  const { data, error } = await supabase
-    .from('users')
-    .insert({ username, created_by: createdBy })
-    .select()
-    .single()
-  if (error) throw error
-  return data
+  return data === true
 }
 
 // 아바타 이미지 업로드(avatars 버킷). 경로에 timestamp 포함 → URL 변경으로 캐시버스트.
