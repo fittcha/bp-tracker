@@ -15,7 +15,7 @@ update public.users
  where pin_hash is not null and pin_hash !~ '^\$2[aby]\$';
 
 -- 컬럼 단위 권한: pin_hash·잠금 컬럼은 anon/authenticated가 못 읽고 못 쓴다
-revoke all on public.users from anon, authenticated;
+revoke all on public.users from public, anon, authenticated;
 grant select (id, username, created_by, created_at, active, avatar_url, has_pin)
   on public.users to anon, authenticated;
 grant update (avatar_url) on public.users to anon, authenticated;
