@@ -59,14 +59,19 @@
   - `logout()` → 세션 행 삭제 + 쿠키 삭제.
 - 클라이언트 `src/lib/auth.ts`의 localStorage `bp-user`는 **표시용 캐시**로만 남긴다(헤더·SWR 키). 권한 판단에는 쓰지 않는다.
 - `AuthGuard`: 첫 로드에 `getMe()`를 부른다. `null`이면 로컬 저장소를 지우고 `/login`으로 보낸다. 배포 직후 기존 사용자는 여기서 재로그인으로 간다.
-- 세션 중간 만료: Next.js는 배포본에서 서버 액션의 오류 메시지를 숨긴다. 그래서 메시지를 읽지 않는다. SWR 전역 `onError`에서 오류가 나면 종류와 상관없이 `getMe()`로 다시 확인하고, `null`이면 로그아웃 → `/login`.
+- 세션 중간 만료: 읽기(GET)가 401을 받으면 로그아웃 → `/login`. 쓰기(서버 액션)는 배포본에서 오류 메시지가 숨겨지므로 메시지를 읽지 않는다(아래 쓰기 실패 참고).
 - 미끄러지는 만료: `requireUserId`가 남은 시간이 절반 아래면 `expires_at`을 다시 늘린다(자동 로그인 1년, 아니면 12시간). 쓰는 동안에는 끊기지 않는다.
 - 쓰기(이벤트 핸들러에서 부르는 서버 액션)가 실패하면 지금처럼 그 화면의 오류 처리만 한다. 로그인 화면으로 바로 보내지 않는다(입력값 보존). 다음 SWR 읽기에서 위 확인이 돈다.
 
 ### 3. 함수 옮기기 규칙
-`'use server'` 파일은 async 함수만 내보낼 수 있다. 상수·동기 함수(`URBAN_EDITORS`·`canEditUrban`·`URBAN_CATEGORY`, `PACE_DISTANCE_KM`, `NAMED_WOD_PRESETS`, `DEFAULT_EXERCISES`, 타입 제외)는 먼저 다른 파일로 옮긴다.
+사장 결정(12-22 "나"): **읽기는 GET 라우트, 쓰기만 서버 액션.** 서버 액션은 브라우저에서 한 번에 하나씩 차례로 나가서, 화면마다 동시에 나가던 읽기 여러 개가 줄을 서기 때문이다. GET은 지금처럼 동시에 나간다.
 
-`src/lib/api/*.ts` 13개 파일 맨 위에 `'use server'`를 붙이고, `supabase`를 서버 클라이언트로 바꾼다. 함수 이름·인자·반환은 그대로 둔다(화면 코드 무변경이 목표).
+파일 구조(화면 코드의 import 경로·함수 이름·인자·반환은 그대로):
+- `src/lib/server/<이름>.ts`(`import 'server-only'`): 지금 `src/lib/api/<이름>.ts`의 구현을 옮긴다. 읽기·쓰기 모두 여기. service role 클라이언트 사용.
+- `src/app/api/data/[fn]/route.ts`: GET 하나. `fn`이 **읽기 목록**(서버 파일에서 명시적으로 모은 객체)에 있으면 쿼리 `args`(JSON 배열)를 풀어 부르고 JSON으로 돌려준다. 목록에 없으면 404. 응답은 캐시하지 않는다(`cache-control: no-store`). `UNAUTHENTICATED`는 401, `FORBIDDEN`은 403, 그 밖은 500.
+- `src/lib/api/actions.ts`(`'use server'`): 쓰기 함수마다 서버 구현을 부르는 얇은 async 함수.
+- `src/lib/api/<이름>.ts`(브라우저용, 지금 파일 자리): 읽기는 `getJSON('<함수명>', args)`로 GET을 부르는 같은 이름 함수, 쓰기는 `actions.ts`의 것을 그대로 내보낸다. 타입·상수도 여기서 내보낸다.
+- 읽기 오류: 401이면 로그아웃 → `/login`. 이 판정은 상태 코드로 하므로 메시지를 숨기는 문제가 없다.
 
 - **userId 인자**: 남겨 두되 믿지 않는다. 함수 첫 줄에서 `const uid = await requireUserId()`를 하고, 인자 `userId`가 `uid`와 다르면 `throw new Error('FORBIDDEN')`. 쿼리에는 `uid`를 쓴다.
 - **id만 받는 쓰기**(`deleteAttempt(attemptId)` 등): 쿼리에 소유 조건을 더한다.
@@ -113,7 +118,8 @@
 
 ## 빌더에게 남긴 것
 - 서버 액션 안에서 쓰는 소유 확인 헬퍼의 모양(함수 하나로 할지 테이블별로 할지).
-- SWR 전역 `onError`를 어디에 걸지(이미 있는 `src/lib/swr/provider`에 맞춘다).
+- 401 처리를 `getJSON` 안에 둘지 SWR 전역 `onError`에 둘지(이미 있는 `src/lib/swr/provider`에 맞춘다).
+- 읽기/쓰기 분류: 이름이 get·search로 시작해도 쓰는 함수가 있는지 본문을 보고 나눈다.
 - 테스트에서 supabase 가짜 클라이언트를 만드는 방법(기존 테스트 관례를 따른다).
 
 ## 팀장이 정한 것(사장이 뒤집을 수 있음)
@@ -121,4 +127,5 @@
 - urban·시즌1 템플릿 쓰기를 서버에서 `URBAN_EDITORS`로 제한(지금은 화면에서만 숨김).
 - 부르는 곳 없는 함수(`uploadFoodImage`, `batchInsertWorkoutLogs`, `updateTemplate`) 삭제.
 - SQL을 둘로 나눠 배포 사이에 끼운다.
-- 세션 오류는 메시지 대신 `getMe()` 재확인으로 판정, 만료는 미끄러지게, 쓰기 실패 때 화면 이동 없음.
+- 세션 오류는 읽기 401로 판정, 만료는 미끄러지게, 쓰기 실패 때 화면 이동 없음.
+- 읽기 라우트는 함수 이름 하나로 받는 GET 하나(`/api/data/[fn]`)로 둔다. 함수마다 라우트를 만들지 않는다.
