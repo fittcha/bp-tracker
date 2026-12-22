@@ -14,4 +14,8 @@ grant select, insert, update, delete on public.user_sessions to service_role;
 
 create index if not exists user_sessions_user_id_idx on public.user_sessions(user_id);
 
+-- 새 코드의 로그인은 service_role로 PIN 함수를 부른다. 배포 전에 있어야 한다(anon 회수는 2번 SQL).
+grant execute on function public.set_pin(uuid, text) to service_role;
+grant execute on function public.verify_pin(uuid, text) to service_role;
+
 commit;

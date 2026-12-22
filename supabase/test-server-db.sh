@@ -28,7 +28,8 @@ psql <<'SQL'
 -- 운영은 새 테이블에 service_role 권한이 자동으로 붙지 않는다(12-22 user_sessions 42501로 확인). 이미지 기본값을 걷어 낸다.
 alter default privileges in schema public revoke all on tables from service_role;
 alter default privileges in schema public grant all on tables to anon, authenticated;
-alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+alter default privileges in schema public revoke all on functions from service_role;
+alter default privileges in schema public grant all on functions to anon, authenticated;
 create table public.users (
   id uuid primary key default gen_random_uuid(),
   username text unique not null,
@@ -72,17 +73,22 @@ create policy av_upd on storage.objects for update using (bucket_id in ('avatars
 create policy av_del on storage.objects for delete using (bucket_id in ('avatars','food-images'));
 SQL
 
-for f in migration-pin-lockdown.sql migration-server-db-1-sessions.sql migration-server-db-2-lockdown.sql; do
-  psql < $f
-  psql < $f   # 두 번 돌려도 괜찮아야 한다
-done
-
 fail=0
 check() { # 설명, 기대값, 실제값
   if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: 기대 [$2] 실제 [$3]"; fail=1; fi
 }
 anon() { psql -c "set role anon; $1" 2>&1 | grep -v "^HINT" | tail -1 || true; }
 denied() { grep -o 'permission denied' || true; }
+
+apply() { psql < "$1"; psql < "$1"; }  # 두 번 돌려도 괜찮아야 한다
+apply migration-pin-lockdown.sql
+apply migration-server-db-1-sessions.sql
+
+# 배포 시점(1번 뒤, 2번 전): 새 코드(service_role)로 로그인이 돼야 한다
+check "1번 뒤 service_role: set_pin 실행" "f" "$(psql -c "set role service_role; select set_pin('00000000-0000-0000-0000-000000000001','1234')" 2>&1 | tail -1)"
+check "1번 뒤 service_role: verify_pin 실행" "t" "$(psql -c "set role service_role; select verify_pin('00000000-0000-0000-0000-000000000001','1234')" 2>&1 | tail -1)"
+
+apply migration-server-db-2-lockdown.sql
 
 for t in $TABLES users; do
   check "anon select $t 차단" "permission denied" "$(anon "select * from public.$t limit 1" | denied)"
