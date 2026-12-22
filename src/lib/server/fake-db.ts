@@ -2,7 +2,7 @@
 // await 할 때마다 responses에서 차례로 { data, error }를 돌려준다.
 const METHODS = [
   'from', 'select', 'insert', 'update', 'delete', 'upsert', 'eq', 'neq', 'in', 'is',
-  'ilike', 'gte', 'lte', 'order', 'limit', 'single', 'maybeSingle', 'rpc',
+  'not', 'ilike', 'gte', 'lte', 'order', 'limit', 'single', 'maybeSingle', 'rpc',
 ]
 
 export function fakeDb(responses: { data?: unknown; error?: unknown }[]) {

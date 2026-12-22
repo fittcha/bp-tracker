@@ -6,6 +6,8 @@ import * as oneRm from '@/lib/server/user-1rm'
 import * as wod from '@/lib/server/wod'
 import * as cardio from '@/lib/server/cardio-logs'
 import * as daily from '@/lib/server/daily-logs'
+import * as ch from '@/lib/server/challenges'
+import * as stack from '@/lib/server/stack'
 import type { User1RM } from './user-1rm'
 import type { DailyLog } from './daily-logs'
 import type { WodRecord } from './wod'
@@ -34,3 +36,19 @@ export async function createWodRecord(userId: string, record: Omit<WodRecord, 'i
 export async function deleteWodRecord(id: string) { return wod.deleteWodRecord(id) }
 export async function setCardioCompleted(id: string, completed: boolean) { return cardio.setCardioCompleted(id, completed) }
 export async function upsertDailyLog(log: DailyLog) { return daily.upsertDailyLog(log) }
+
+// 챌린지
+export async function startChallenge(...a: Parameters<typeof ch.startChallenge>) { return ch.startChallenge(...a) }
+export async function addAttempt(...a: Parameters<typeof ch.addAttempt>) { return ch.addAttempt(...a) }
+export async function setDayProgress(userChallengeId: string, dayNo: number, doneSets: number[]) { return ch.setDayProgress(userChallengeId, dayNo, doneSets) }
+export async function clearDayProgress(userChallengeId: string, dayNo: number) { return ch.clearDayProgress(userChallengeId, dayNo) }
+export async function updateAttemptDate(attemptId: string, doneDate: string) { return ch.updateAttemptDate(attemptId, doneDate) }
+export async function deleteAttempt(attemptId: string) { return ch.deleteAttempt(attemptId) }
+export async function resetChallenge(id: string) { return ch.resetChallenge(id) }
+export async function updateChallenge(...a: Parameters<typeof ch.updateChallenge>) { return ch.updateChallenge(...a) }
+export async function completeChallenge(id: string, finalStreak: number) { return ch.completeChallenge(id, finalStreak) }
+export async function deleteChallenge(id: string) { return ch.deleteChallenge(id) }
+export async function startStackChallenge(...a: Parameters<typeof stack.startStackChallenge>) { return stack.startStackChallenge(...a) }
+export async function addStackEntry(...a: Parameters<typeof stack.addStackEntry>) { return stack.addStackEntry(...a) }
+export async function archiveStackChallenge(id: string) { return stack.archiveStackChallenge(id) }
+export async function updateStackChallenge(...a: Parameters<typeof stack.updateStackChallenge>) { return stack.updateStackChallenge(...a) }
