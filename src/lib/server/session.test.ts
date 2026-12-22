@@ -6,7 +6,7 @@ vi.mock('next/headers', () => ({ cookies: async () => jar }))
 let current: ReturnType<typeof fakeDb>
 vi.mock('@/lib/server/db', () => ({ db: () => current.client }))
 
-import { requireUserId, createSession } from './session'
+import { requireUserId, createSession, destroySession } from './session'
 import { assertEditor } from './own'
 import { URBAN_EDITORS } from '@/lib/api/urban'
 
@@ -75,5 +75,21 @@ describe('assertEditor', () => {
   it('esther → FORBIDDEN', async () => {
     current = fakeDb([session(8 * H), user('esther')])
     await expect(assertEditor()).rejects.toThrow('FORBIDDEN')
+  })
+})
+
+describe('DB 오류', () => {
+  const boom = { error: { message: 'boom' } }
+  it('세션 조회 오류 → UNAUTHENTICATED 아님', async () => {
+    current = fakeDb([boom])
+    await expect(requireUserId()).rejects.toThrow('boom')
+  })
+  it('users 조회 오류 → UNAUTHENTICATED 아님', async () => {
+    current = fakeDb([session(8 * H), boom])
+    await expect(requireUserId()).rejects.toThrow('boom')
+  })
+  it('destroySession delete 오류 → throw', async () => {
+    current = fakeDb([boom])
+    await expect(destroySession()).rejects.toThrow('boom')
   })
 })

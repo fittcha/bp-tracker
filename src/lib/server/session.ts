@@ -26,25 +26,30 @@ export async function createSession(userId: string, autoLogin: boolean): Promise
 export async function destroySession(): Promise<void> {
   const jar = await cookies()
   const token = jar.get(COOKIE)?.value
-  if (token) await db().from('user_sessions').delete().eq('token', token)
+  if (token) {
+    const { error } = await db().from('user_sessions').delete().eq('token', token)
+    if (error) throw new Error(error.message)
+  }
   jar.delete(COOKIE)
 }
 
 export async function requireUser(): Promise<{ id: string; username: string }> {
   const token = (await cookies()).get(COOKIE)?.value
   if (!token) throw new Error('UNAUTHENTICATED')
-  const { data: s } = await db()
+  const { data: s, error: se } = await db()
     .from('user_sessions')
     .select('user_id, expires_at')
     .eq('token', token)
     .maybeSingle()
+  if (se) throw new Error(se.message)
   const remaining = s ? new Date(s.expires_at).getTime() - Date.now() : 0
   if (!s || remaining <= 0) throw new Error('UNAUTHENTICATED')
-  const { data: u } = await db()
+  const { data: u, error: ue } = await db()
     .from('users')
     .select('id, username, active')
     .eq('id', s.user_id)
     .maybeSingle()
+  if (ue) throw new Error(ue.message)
   if (!u || !u.active) throw new Error('UNAUTHENTICATED')
 
   // 미끄러지는 만료: 기간의 절반 아래로 남으면 기간만큼 다시 늘린다.
