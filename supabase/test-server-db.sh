@@ -25,7 +25,9 @@ SQL
 
 # 운영과 같은 모양: 열린 기본 권한 + 전부 허용 정책
 psql <<'SQL'
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+-- 운영은 새 테이블에 service_role 권한이 자동으로 붙지 않는다(12-22 user_sessions 42501로 확인). 이미지 기본값을 걷어 낸다.
+alter default privileges in schema public revoke all on tables from service_role;
+alter default privileges in schema public grant all on tables to anon, authenticated;
 alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
 create table public.users (
   id uuid primary key default gen_random_uuid(),
@@ -43,11 +45,11 @@ create table public.checkins (id int);
 SQL
 for t in $TABLES; do
   psql -c "create table public.$t (id uuid primary key default gen_random_uuid(), user_id uuid);
-           grant all on public.$t to anon, authenticated;
+           grant all on public.$t to anon, authenticated, service_role;
            alter table public.$t enable row level security;
            create policy open_all on public.$t for all using (true) with check (true);"
 done
-psql -c "grant all on public.users to anon, authenticated; alter table public.users enable row level security; create policy open_all on public.users for all using (true) with check (true);"
+psql -c "grant all on public.users to anon, authenticated, service_role; alter table public.users enable row level security; create policy open_all on public.users for all using (true) with check (true);"
 
 # storage: 이미지에 없으면 최소 모양으로 만든다
 psql <<'SQL'
