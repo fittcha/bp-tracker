@@ -12,6 +12,8 @@ import * as wk from '@/lib/server/workouts'
 import * as wl from '@/lib/server/workout-logs'
 import * as urban from '@/lib/server/urban'
 import * as tpl from '@/lib/server/workout-templates'
+import * as shares from '@/lib/server/workout-shares'
+import * as users from '@/lib/server/users'
 import type { User1RM } from './user-1rm'
 import type { DailyLog } from './daily-logs'
 import type { WodRecord } from './wod'
@@ -74,3 +76,11 @@ export async function archiveUrbanTraining(id: string) { return urban.archiveUrb
 export async function createTemplate(...a: Parameters<typeof tpl.createTemplate>) { return tpl.createTemplate(...a) }
 export async function deleteTemplate(id: string) { return tpl.deleteTemplate(id) }
 export async function copyWeekTemplates(fromWeekId: string, toWeekId: string) { return tpl.copyWeekTemplates(fromWeekId, toWeekId) }
+
+// 공유·사용자
+export async function shareWorkout(...a: Parameters<typeof shares.shareWorkout>) { return shares.shareWorkout(...a) }
+export async function acceptShare(id: string) { return shares.acceptShare(id) }
+export async function rejectShare(id: string) { return shares.rejectShare(id) }
+export async function cancelShare(id: string) { return shares.cancelShare(id) }
+export async function updateAvatarUrl(userId: string, url: string | null) { return users.updateAvatarUrl(userId, url) }
+export async function uploadAvatarAction(form: FormData): Promise<string> { return users.uploadAvatar(form) }
