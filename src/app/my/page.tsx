@@ -7,6 +7,7 @@ import { toDateString } from '@/lib/utils'
 import { getDailyLog, upsertDailyLog, DailyLog } from '@/lib/api/daily-logs'
 import { getLoggedInUser, logout } from '@/lib/auth'
 import { supabase } from '@/lib/supabase'
+import { logoutAction } from '@/lib/api/actions'
 import WeightChart from '@/components/summary/WeightChart'
 import AvatarEditor from '@/components/profile/AvatarEditor'
 import { k } from '@/lib/swr/keys'
@@ -176,7 +177,7 @@ export default function MyPage() {
       <WeightChart data={weightData ?? []} />
 
       <button
-        onClick={() => { logout(); router.push('/login') }}
+        onClick={async () => { try { await logoutAction() } catch {} logout(); router.push('/login') }}
         className="w-full py-3 text-sm text-danger border border-border rounded-xl bg-surface"
       >
         로그아웃

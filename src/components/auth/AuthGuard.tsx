@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { getLoggedInUser } from '@/lib/auth'
+import { getLoggedInUser, logout } from '@/lib/auth'
+import { getJSON } from '@/lib/api/http'
 
 export default function AuthGuard({ children }: { children: React.ReactNode }) {
   const [checked, setChecked] = useState(false)
@@ -17,6 +18,11 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
 
     if (!user && pathname !== '/login') {
       router.replace('/login')
+    } else if (user && pathname !== '/login') {
+      // 서버 세션 확인(기다리지 않음). 없으면 로컬 로그아웃 후 로그인 화면.
+      getJSON<unknown>('getMe', []).then(me => {
+        if (!me) { logout(); router.replace('/login') }
+      }).catch(() => {})
     }
   }, [pathname, router])
 
