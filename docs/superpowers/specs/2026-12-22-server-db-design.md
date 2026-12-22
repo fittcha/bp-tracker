@@ -59,9 +59,13 @@
   - `logout()` → 세션 행 삭제 + 쿠키 삭제.
 - 클라이언트 `src/lib/auth.ts`의 localStorage `bp-user`는 **표시용 캐시**로만 남긴다(헤더·SWR 키). 권한 판단에는 쓰지 않는다.
 - `AuthGuard`: 첫 로드에 `getMe()`를 부른다. `null`이면 로컬 저장소를 지우고 `/login`으로 보낸다. 배포 직후 기존 사용자는 여기서 재로그인으로 간다.
-- 서버 액션이 `UNAUTHENTICATED`를 던지면(세션 중간 만료) 같은 처리. SWR 전역 `onError`에서 메시지를 보고 로그아웃 → `/login`.
+- 세션 중간 만료: Next.js는 배포본에서 서버 액션의 오류 메시지를 숨긴다. 그래서 메시지를 읽지 않는다. SWR 전역 `onError`에서 오류가 나면 종류와 상관없이 `getMe()`로 다시 확인하고, `null`이면 로그아웃 → `/login`.
+- 미끄러지는 만료: `requireUserId`가 남은 시간이 절반 아래면 `expires_at`을 다시 늘린다(자동 로그인 1년, 아니면 12시간). 쓰는 동안에는 끊기지 않는다.
+- 쓰기(이벤트 핸들러에서 부르는 서버 액션)가 실패하면 지금처럼 그 화면의 오류 처리만 한다. 로그인 화면으로 바로 보내지 않는다(입력값 보존). 다음 SWR 읽기에서 위 확인이 돈다.
 
 ### 3. 함수 옮기기 규칙
+`'use server'` 파일은 async 함수만 내보낼 수 있다. 상수·동기 함수(`URBAN_EDITORS`·`canEditUrban`·`URBAN_CATEGORY`, `PACE_DISTANCE_KM`, `NAMED_WOD_PRESETS`, `DEFAULT_EXERCISES`, 타입 제외)는 먼저 다른 파일로 옮긴다.
+
 `src/lib/api/*.ts` 13개 파일 맨 위에 `'use server'`를 붙이고, `supabase`를 서버 클라이언트로 바꾼다. 함수 이름·인자·반환은 그대로 둔다(화면 코드 무변경이 목표).
 
 - **userId 인자**: 남겨 두되 믿지 않는다. 함수 첫 줄에서 `const uid = await requireUserId()`를 하고, 인자 `userId`가 `uid`와 다르면 `throw new Error('FORBIDDEN')`. 쿼리에는 `uid`를 쓴다.
@@ -117,3 +121,4 @@
 - urban·시즌1 템플릿 쓰기를 서버에서 `URBAN_EDITORS`로 제한(지금은 화면에서만 숨김).
 - 부르는 곳 없는 함수(`uploadFoodImage`, `batchInsertWorkoutLogs`, `updateTemplate`) 삭제.
 - SQL을 둘로 나눠 배포 사이에 끼운다.
+- 세션 오류는 메시지 대신 `getMe()` 재확인으로 판정, 만료는 미끄러지게, 쓰기 실패 때 화면 이동 없음.
