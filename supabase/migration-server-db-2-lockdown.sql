@@ -26,8 +26,9 @@ begin
     where schemaname = 'storage' and tablename = 'objects'
       and cmd in ('INSERT', 'UPDATE', 'DELETE', 'ALL')
       and (coalesce(qual, '') like '%bucket_id%' or coalesce(with_check, '') like '%bucket_id%')
-      and (coalesce(qual, '') ~ '(avatars|food-images)' or coalesce(with_check, '') ~ '(avatars|food-images)')
+      and (coalesce(qual, '') ~ '''(avatars|food-images)''' or coalesce(with_check, '') ~ '''(avatars|food-images)''')
   loop
+    raise notice 'drop storage policy: %', p.policyname;
     execute format('drop policy %I on storage.objects', p.policyname);
   end loop;
 end $$;

@@ -60,6 +60,10 @@ grant all on storage.objects, storage.buckets to anon, authenticated, service_ro
 insert into storage.buckets values ('avatars','avatars',true), ('food-images','food-images',true) on conflict do nothing;
 drop policy if exists av_sel on storage.objects; drop policy if exists av_ins on storage.objects;
 drop policy if exists av_upd on storage.objects; drop policy if exists av_del on storage.objects;
+insert into storage.buckets values ('comphq-avatars','comphq-avatars',true), ('other','other',true) on conflict do nothing;
+drop policy if exists decoy_ins on storage.objects; drop policy if exists decoy_upd on storage.objects;
+create policy decoy_ins on storage.objects for insert with check (bucket_id = 'comphq-avatars');
+create policy decoy_upd on storage.objects for update using (bucket_id = 'other');
 create policy av_sel on storage.objects for select using (bucket_id in ('avatars','food-images'));
 create policy av_ins on storage.objects for insert with check (bucket_id in ('avatars','food-images'));
 create policy av_upd on storage.objects for update using (bucket_id in ('avatars','food-images'));
@@ -80,12 +84,15 @@ denied() { grep -o 'permission denied' || true; }
 
 for t in $TABLES users; do
   check "anon select $t 차단" "permission denied" "$(anon "select * from public.$t limit 1" | denied)"
+  check "anon select id $t 차단" "permission denied" "$(anon "select id from public.$t limit 1" | denied)"
   check "anon insert $t 차단" "permission denied" "$(anon "insert into public.$t default values" | denied)"
 done
 check "anon: user_sessions 차단" "permission denied" "$(anon "select * from public.user_sessions" | denied)"
 check "anon: verify_pin 차단" "permission denied" "$(anon "select verify_pin('00000000-0000-0000-0000-000000000001','1234')" | denied)"
 check "anon: set_pin 차단" "permission denied" "$(anon "select set_pin('00000000-0000-0000-0000-000000000001','1234')" | denied)"
-check "anon: avatars insert 차단" "ERROR" "$(anon "insert into storage.objects(bucket_id,name) values ('avatars','x')" | grep -o 'ERROR' || true)"
+check "anon: avatars insert 차단" "denied" "$(anon "insert into storage.objects(bucket_id,name) values ('avatars','x')" | grep -qE 'permission denied|row-level security' && echo denied || true)"
+check "decoy 정책(comphq-avatars·other) 유지" "decoy_ins|decoy_upd" "$(psql -c "select string_agg(policyname,'|' order by policyname) from pg_policies where schemaname='storage' and policyname like 'decoy_%'")"
+check "avatars·food-images 쓰기 정책 삭제" "av_sel" "$(psql -c "select string_agg(policyname,'|') from pg_policies where schemaname='storage' and tablename='objects' and policyname like 'av_%'")"
 check "anon: storage select 유지" "0" "$(anon "select count(*) from storage.objects")"
 check "service_role: workouts select" "0" "$(psql -c "set role service_role; select count(*) from public.workouts")"
 check "service_role: user_sessions insert" "t" "$(psql -c "set role service_role; insert into public.user_sessions(token,user_id,expires_at) values ('t','00000000-0000-0000-0000-000000000001', now()+interval '1 day') returning true" | tail -1)"
