@@ -4,9 +4,8 @@ import { useState, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import useSWR, { useSWRConfig } from 'swr'
 import { toDateString } from '@/lib/utils'
-import { getDailyLog, upsertDailyLog, DailyLog } from '@/lib/api/daily-logs'
+import { getDailyLog, upsertDailyLog, getWeightSeries, DailyLog } from '@/lib/api/daily-logs'
 import { getLoggedInUser, logout } from '@/lib/auth'
-import { supabase } from '@/lib/supabase'
 import { logoutAction } from '@/lib/api/actions'
 import WeightChart from '@/components/summary/WeightChart'
 import AvatarEditor from '@/components/profile/AvatarEditor'
@@ -60,13 +59,7 @@ export default function MyPage() {
   const { data: weightData } = useSWR(
     uid ? k.weightRange(uid, '', '') : null,
     async () => {
-      const { data } = await supabase
-        .from('daily_logs')
-        .select('date, weight_kg')
-        .eq('user_id', uid)
-        .order('date', { ascending: true })
-
-      const rows: DailyLogRow[] = data || []
+      const rows: DailyLogRow[] = await getWeightSeries(uid)
       const weighedLogs = rows.filter(l => l.weight_kg != null)
       if (!weighedLogs.length) return []
       const logMap = new Map(weighedLogs.map(l => [l.date, l.weight_kg!]))
