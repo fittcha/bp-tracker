@@ -8,7 +8,7 @@ vi.mock('@/lib/server/db', () => ({ db: () => current.client }))
 
 import { requireUserId, createSession, destroySession } from './session'
 import { assertEditor } from './own'
-import { URBAN_EDITORS } from '@/lib/api/urban'
+import { URBAN_EDITORS } from '@/lib/urban-editors'
 
 const H = 3600_000
 const session = (remainingMs: number) => ({

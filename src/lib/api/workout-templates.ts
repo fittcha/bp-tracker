@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase'
+import { getJSON } from './http'
 
 export interface WorkoutTemplate {
   id?: string
@@ -18,63 +18,12 @@ let weeksCache: any[] | null = null
 
 export async function getWeeks() {
   if (weeksCache) return weeksCache
-  const { data, error } = await supabase
-    .from('weeks')
-    .select('*')
-    .order('week_number', { ascending: true })
-  if (error) throw error
-  weeksCache = data
-  return data
+  weeksCache = await getJSON<any[]>('getWeeks', []) // eslint-disable-line @typescript-eslint/no-explicit-any
+  return weeksCache
 }
 
-export async function getTemplatesByWeek(weekId: string) {
-  const { data, error } = await supabase
-    .from('workout_templates')
-    .select('*')
-    .eq('week_id', weekId)
-    .order('day_number', { ascending: true })
-    .order('sort_order', { ascending: true })
-  if (error) throw error
-  return data
-}
+export const getTemplatesByWeek = (weekId: string) => getJSON<WorkoutTemplate[]>('getTemplatesByWeek', [weekId])
+export const getTemplatesByIds = (ids: string[]) =>
+  getJSON<{ id: string; sets: string | null; reps: string | null; rest_seconds: number | null }[]>('getTemplatesByIds', [ids])
 
-export async function createTemplate(data: Omit<WorkoutTemplate, 'id'>) {
-  const { data: result, error } = await supabase
-    .from('workout_templates')
-    .insert(data)
-    .select()
-    .single()
-  if (error) throw error
-  return result
-}
-
-export async function updateTemplate(id: string, data: Partial<WorkoutTemplate>) {
-  const { error } = await supabase
-    .from('workout_templates')
-    .update(data)
-    .eq('id', id)
-  if (error) throw error
-}
-
-export async function deleteTemplate(id: string) {
-  const { error } = await supabase
-    .from('workout_templates')
-    .delete()
-    .eq('id', id)
-  if (error) throw error
-}
-
-export async function copyWeekTemplates(fromWeekId: string, toWeekId: string) {
-  const templates = await getTemplatesByWeek(fromWeekId)
-  if (!templates?.length) return
-
-  const newTemplates = templates.map(({ id, week_id, ...rest }) => ({
-    ...rest,
-    week_id: toWeekId,
-  }))
-
-  const { error } = await supabase
-    .from('workout_templates')
-    .insert(newTemplates)
-  if (error) throw error
-}
+export { createTemplate, deleteTemplate, copyWeekTemplates } from './actions'

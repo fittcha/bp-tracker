@@ -1,4 +1,4 @@
-import { URBAN_EDITORS } from '@/lib/api/urban'
+import { URBAN_EDITORS } from '@/lib/urban-editors'
 import { db } from './db'
 import { requireUser } from './session'
 

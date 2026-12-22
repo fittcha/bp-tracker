@@ -2,8 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { searchWorkoutLogs, type WorkoutLog } from '@/lib/api/workout-logs'
-import { getWeeks } from '@/lib/api/workout-templates'
-import { supabase } from '@/lib/supabase'
+import { getWeeks, getTemplatesByIds } from '@/lib/api/workout-templates'
 
 const DAY_LABELS = ['일', '월', '화', '수', '목', '금', '토']
 
@@ -81,10 +80,7 @@ export default function ExerciseSearchModal({ userId, onClose }: Props) {
       // Batch fetch template info
       let templateMap: Record<string, TemplateInfo> = {}
       if (templateIds.length > 0) {
-        const { data: templates } = await supabase
-          .from('workout_templates')
-          .select('id, sets, reps, rest_seconds')
-          .in('id', templateIds)
+        const templates = await getTemplatesByIds(templateIds)
 
         if (templates) {
           templateMap = Object.fromEntries(templates.map(t => [t.id, t]))

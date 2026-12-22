@@ -8,6 +8,10 @@ import * as cardio from '@/lib/server/cardio-logs'
 import * as daily from '@/lib/server/daily-logs'
 import * as ch from '@/lib/server/challenges'
 import * as stack from '@/lib/server/stack'
+import * as wk from '@/lib/server/workouts'
+import * as wl from '@/lib/server/workout-logs'
+import * as urban from '@/lib/server/urban'
+import * as tpl from '@/lib/server/workout-templates'
 import type { User1RM } from './user-1rm'
 import type { DailyLog } from './daily-logs'
 import type { WodRecord } from './wod'
@@ -52,3 +56,21 @@ export async function startStackChallenge(...a: Parameters<typeof stack.startSta
 export async function addStackEntry(...a: Parameters<typeof stack.addStackEntry>) { return stack.addStackEntry(...a) }
 export async function archiveStackChallenge(id: string) { return stack.archiveStackChallenge(id) }
 export async function updateStackChallenge(...a: Parameters<typeof stack.updateStackChallenge>) { return stack.updateStackChallenge(...a) }
+
+// 운동
+export async function createPersonalWorkout(...a: Parameters<typeof wk.createPersonalWorkout>) { return wk.createPersonalWorkout(...a) }
+export async function updatePersonalWorkout(...a: Parameters<typeof wk.updatePersonalWorkout>) { return wk.updatePersonalWorkout(...a) }
+export async function archiveWorkout(id: string) { return wk.archiveWorkout(id) }
+export async function upsertWorkoutLog(...a: Parameters<typeof wl.upsertWorkoutLog>) { return wl.upsertWorkoutLog(...a) }
+export async function addCustomExercise(...a: Parameters<typeof wl.addCustomExercise>) { return wl.addCustomExercise(...a) }
+export async function updateCustomExercise(...a: Parameters<typeof wl.updateCustomExercise>) { return wl.updateCustomExercise(...a) }
+export async function deleteWorkoutLog(id: string) { return wl.deleteWorkoutLog(id) }
+export async function deleteWorkoutLogs(ids: string[]) { return wl.deleteWorkoutLogs(ids) }
+export async function addWorkoutsToDate(...a: Parameters<typeof wl.addWorkoutsToDate>) { return wl.addWorkoutsToDate(...a) }
+export async function addWorkoutToDate(...a: Parameters<typeof wl.addWorkoutToDate>) { return wl.addWorkoutToDate(...a) }
+export async function createUrbanTraining(...a: Parameters<typeof urban.createUrbanTraining>) { return urban.createUrbanTraining(...a) }
+export async function updateUrbanTraining(...a: Parameters<typeof urban.updateUrbanTraining>) { return urban.updateUrbanTraining(...a) }
+export async function archiveUrbanTraining(id: string) { return urban.archiveUrbanTraining(id) }
+export async function createTemplate(...a: Parameters<typeof tpl.createTemplate>) { return tpl.createTemplate(...a) }
+export async function deleteTemplate(id: string) { return tpl.deleteTemplate(id) }
+export async function copyWeekTemplates(fromWeekId: string, toWeekId: string) { return tpl.copyWeekTemplates(fromWeekId, toWeekId) }
