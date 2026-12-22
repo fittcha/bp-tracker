@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { RotateCcw, Flame, MoreVertical, Pencil, Trash2, CheckCircle2 } from 'lucide-react'
 import { toDateString } from '@/lib/utils'
 import { deriveDayStates, computeStreakWithCarry, monthlyAttemptCount, toggleSet, isDayComplete, type DayState } from '@/lib/challenge/derive'
@@ -16,7 +16,7 @@ import { formatDifficulty } from '@/lib/challenge/format'
 interface ChallengeDashboardCardProps {
   active: ActiveChallenge
   template?: ChallengeTemplate
-  onChanged: () => void
+  onChanged: () => unknown
 }
 
 export default function ChallengeDashboardCard({ active, template, onChanged }: ChallengeDashboardCardProps) {
@@ -24,6 +24,9 @@ export default function ChallengeDashboardCard({ active, template, onChanged }: 
   const [openDay, setOpenDay] = useState<number | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
+  // 저장 중인 세트 체크. 앞 저장이 끝나기 전에 다음 세트를 눌러도 앞의 체크를 덮어쓰지 않게 한다.
+  const [draft, setDraft] = useState<{ day: number; sets: number[] } | null>(null)
+  const lastTap = useRef(0)
 
   const dayStates = deriveDayStates(attempts)
   const attemptDates = attempts.map((a) => a.done_date)
@@ -54,7 +57,7 @@ export default function ChallengeDashboardCard({ active, template, onChanged }: 
   const openDayObj = openDay != null ? (days.find((d) => d.day_no === openDay) ?? null) : null
   const openState: DayState | null = openDay != null ? (dayStates.get(openDay) ?? null) : null
 
-  const openDoneSets = openDay != null ? (progress[openDay] ?? []) : []
+  const openDoneSets = openDay == null ? [] : draft?.day === openDay ? draft.sets : (progress[openDay] ?? [])
   const openTotalSets = openDayObj?.sets_text ? openDayObj.sets_text.split('·').length : 0
 
   // 쓰기 실패를 콘솔에 삼키지 말고 사용자에게 노출.
@@ -72,14 +75,20 @@ export default function ChallengeDashboardCard({ active, template, onChanged }: 
   async function handleToggleSet(index: number) {
     if (openDay == null) return
     const day = openDay
-    const next = toggleSet(progress[day] ?? [], index)
+    if (draft?.day === day && isDayComplete(draft.sets, openTotalSets)) return // 성공 저장 중
+    const next = toggleSet(openDoneSets, index)
+    setDraft({ day, sets: next })
+    const tap = ++lastTap.current
     await runWrite(async () => {
       await setDayProgress(challenge.id, day, next)
       if (isDayComplete(next, openTotalSets)) {
         await addAttempt({ userChallengeId: challenge.id, dayNo: day, result: 'success', doneDate: toDateString(new Date()) })
       }
-      onChanged()
     })
+    // 서버 액션은 차례로 처리된다 → 마지막 누름이 끝나면 앞의 저장도 끝난 것. 그때 한 번만 새로 읽는다.
+    if (tap !== lastTap.current) return
+    await onChanged()
+    if (tap === lastTap.current) setDraft(null)
   }
   async function handleUnlock() {
     if (openDay == null || openState?.successAttemptId == null) return
