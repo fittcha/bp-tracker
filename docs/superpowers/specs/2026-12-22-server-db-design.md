@@ -51,14 +51,14 @@
 - `src/lib/session.ts`(`server-only`):
   - `requireUserId(): Promise<string>` — 쿠키 토큰으로 `user_sessions` + `users.active`를 확인. 없거나 만료·비활성이면 `throw new Error('UNAUTHENTICATED')`.
   - `createSession(userId, autoLogin)`, `destroySession()`.
-- 서버 액션 `src/lib/api/auth.ts`:
+- 인증 함수(`login`·`setupPin`·`logout`은 서버 액션, `lookupUser`·`getMe`는 읽기 GET):
   - `login(username, pin, autoLogin)` → 사용자 찾기 → `verify_pin` RPC → 맞으면 세션 만들고 `{ id, username }` 반환, 아니면 `null`.
   - `setupPin(username, pin, autoLogin)` → `set_pin` RPC → 성공하면 세션 생성.
   - `lookupUser(username)` → `{ exists, hasPin }`만 반환(로그인 첫 화면용).
-  - `getMe()` → 세션이 유효하면 `{ id, username }`, 아니면 `null`.
+  - `getMe()`(읽기라 GET 라우트로) → 세션이 유효하면 `{ id, username }`, 아니면 `null`.
   - `logout()` → 세션 행 삭제 + 쿠키 삭제.
 - 클라이언트 `src/lib/auth.ts`의 localStorage `bp-user`는 **표시용 캐시**로만 남긴다(헤더·SWR 키). 권한 판단에는 쓰지 않는다.
-- `AuthGuard`: 첫 로드에 `getMe()`를 부른다. `null`이면 로컬 저장소를 지우고 `/login`으로 보낸다. 배포 직후 기존 사용자는 여기서 재로그인으로 간다.
+- `AuthGuard`: 화면은 지금처럼 저장소 캐시로 바로 그리고, 뒤에서 `getMe()`(읽기 GET)를 부른다. `null`이면 로컬 저장소를 지우고 `/login`으로 보낸다. 배포 직후 기존 사용자는 여기서 재로그인으로 간다.
 - 세션 중간 만료: 읽기(GET)가 401을 받으면 로그아웃 → `/login`. 쓰기(서버 액션)는 배포본에서 오류 메시지가 숨겨지므로 메시지를 읽지 않는다(아래 쓰기 실패 참고).
 - 미끄러지는 만료: `requireUserId`가 남은 시간이 절반 아래면 `expires_at`을 다시 늘린다(자동 로그인 1년, 아니면 12시간). 쓰는 동안에는 끊기지 않는다.
 - 쓰기(이벤트 핸들러에서 부르는 서버 액션)가 실패하면 지금처럼 그 화면의 오류 처리만 한다. 로그인 화면으로 바로 보내지 않는다(입력값 보존). 다음 SWR 읽기에서 위 확인이 돈다.
