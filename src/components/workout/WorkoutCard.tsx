@@ -91,70 +91,51 @@ export default function WorkoutCard({ title, logs, onChanged, onExerciseLongPres
   }, [logs])
 
   const debounceRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
+  const [saveFailed, setSaveFailed] = useState(false)
 
   // ── 자동저장 핸들러 (무게 500ms · 단위 500ms · 메모 800ms) ──
+  // 바뀐 칸만 보낸다: 화면이 옛 캐시일 때 다른 칸의 저장된 값을 옛값으로 덮지 않게.
+  function save(id: string, patch: Partial<Pick<WorkoutLogJoined, 'completed' | 'weight_lb' | 'weight_unit' | 'memo'>>) {
+    setItems((prev) => prev.map((l) => (l.id === id ? { ...l, ...patch } : l)))
+    return () => {
+      upsertWorkoutLog({ id, ...patch })
+        .then(() => { setSaveFailed(false); invalidateHomeKeys() })
+        .catch((err) => { console.error('Failed to save workout log:', err); setSaveFailed(true) })
+    }
+  }
+  function debounce(key: string, fn: () => void, ms: number) {
+    clearTimeout(debounceRef.current[key])
+    debounceRef.current[key] = setTimeout(fn, ms)
+  }
+
   function handleToggleComplete(id: string, completed: boolean) {
-    setItems((prev) => {
-      const log = prev.find((l) => l.id === id)
-      if (log) {
-        upsertWorkoutLog({ ...log, completed }).then(() => invalidateHomeKeys())
-      }
-      return prev.map((l) => (l.id === id ? { ...l, completed } : l))
-    })
+    save(id, { completed })()
   }
 
   function toggleWeightInput(id: string) {
-    setWeightOpen((prev) => {
-      const wasOpen = prev[id]
-      if (wasOpen) {
-        // 닫을 때: 무게 초기화 + 저장
-        setItems((p) => {
-          const log = p.find((l) => l.id === id)
-          if (log && log.weight_lb != null) upsertWorkoutLog({ ...log, weight_lb: null, weight_unit: 'lb' })
-          return p.map((l) => (l.id === id ? { ...l, weight_lb: null, weight_unit: 'lb' as const } : l))
-        })
-      }
-      return { ...prev, [id]: !wasOpen }
-    })
+    // 닫을 때: 무게 초기화 + 저장
+    if (weightOpen[id]) {
+      clearTimeout(debounceRef.current[id])
+      const send = save(id, { weight_lb: null, weight_unit: 'lb' })
+      if (items.find((l) => l.id === id)?.weight_lb != null) send()
+    }
+    setWeightOpen((prev) => ({ ...prev, [id]: !prev[id] }))
   }
 
+  // 무게와 단위는 타이머를 함께 쓰므로 늘 같이 보낸다
   function handleWeightChange(id: string, weight: number | null) {
-    setItems((prev) => prev.map((l) => (l.id === id ? { ...l, weight_lb: weight } : l)))
-    if (debounceRef.current[id]) clearTimeout(debounceRef.current[id])
-    debounceRef.current[id] = setTimeout(() => {
-      setItems((prev) => {
-        const log = prev.find((l) => l.id === id)
-        if (log) upsertWorkoutLog({ ...log, weight_lb: weight }).then(() => invalidateHomeKeys())
-        return prev
-      })
-    }, 500)
+    const unit = items.find((l) => l.id === id)?.weight_unit ?? 'lb'
+    debounce(id, save(id, { weight_lb: weight, weight_unit: unit }), 500)
   }
 
   function handleUnitToggle(id: string) {
-    setItems((prev) => {
-      const log = prev.find((l) => l.id === id)
-      if (!log) return prev
-      const newUnit = log.weight_unit === 'lb' ? ('kg' as const) : ('lb' as const)
-      const updated = { ...log, weight_unit: newUnit }
-      if (debounceRef.current[id]) clearTimeout(debounceRef.current[id])
-      debounceRef.current[id] = setTimeout(() => {
-        upsertWorkoutLog(updated).then(() => invalidateHomeKeys())
-      }, 500)
-      return prev.map((l) => (l.id === id ? updated : l))
-    })
+    const log = items.find((l) => l.id === id)
+    if (!log) return
+    debounce(id, save(id, { weight_lb: log.weight_lb, weight_unit: log.weight_unit === 'lb' ? 'kg' : 'lb' }), 500)
   }
 
   function handleMemoChange(logId: string, memo: string) {
-    setItems((prev) => prev.map((l) => (l.id === logId ? { ...l, memo } : l)))
-    const key = `memo_${logId}`
-    if (debounceRef.current[key]) clearTimeout(debounceRef.current[key])
-    debounceRef.current[key] = setTimeout(() => {
-      setItems((prev) => {
-        const log = prev.find((l) => l.id === logId)
-        if (log) upsertWorkoutLog({ ...log, memo: memo || null }).then(() => invalidateHomeKeys())
-        return prev
-      })
-    }, 800)
+    debounce(`memo_${logId}`, save(logId, { memo: memo || null }), 800)
   }
 
   // ── 섹션 단위로 그룹핑 (등장 순서 보존) ──
@@ -231,6 +212,7 @@ export default function WorkoutCard({ title, logs, onChanged, onExerciseLongPres
 
   return (
     <div className="bg-surface border border-border rounded-xl overflow-hidden">
+      {saveFailed && <p role="alert" className="px-4 py-1.5 text-xs text-danger">저장에 실패했어요. 잠시 후 다시 시도해 주세요.</p>}
       {/* 카드 헤더: 완료 토글 + 운동 제목 + 공용/개인 뱃지 + 메모 토글 */}
       <div className="px-4 py-1.5 bg-background border-b border-border flex items-center gap-2">
         <button

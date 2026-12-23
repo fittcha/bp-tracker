@@ -48,6 +48,9 @@ export default function MyPage() {
   // Local weight state for optimistic editing while typing; null = follow SWR
   const [localWeight, setLocalWeight] = useState<number | null | undefined>(undefined)
   const debounceRef = useRef<NodeJS.Timeout | null>(null)
+  const lastEdit = useRef(0)
+  // 읽고 쓰는 저장이 겹치면 행이 두 번 만들어질 수 있어 한 줄로 세운다
+  const saveQueue = useRef<Promise<void>>(Promise.resolve())
 
   // Selected-date daily log
   const { data: swrLog } = useSWR(
@@ -85,8 +88,9 @@ export default function MyPage() {
   const displayWeight = localWeight !== undefined ? localWeight : log.weight_kg
 
   const autoSave = useCallback((weight: number | null) => {
+    const edit = ++lastEdit.current
     if (debounceRef.current) clearTimeout(debounceRef.current)
-    debounceRef.current = setTimeout(async () => {
+    debounceRef.current = setTimeout(() => { saveQueue.current = saveQueue.current.then(async () => {
       setSaving(true)
       try {
         // Read existing row first to preserve archived season1 columns
@@ -96,15 +100,17 @@ export default function MyPage() {
           : { ...emptyLog(date), weight_kg: weight, user_id: uid }
         await upsertDailyLog({ ...toSave, user_id: uid })
         // Invalidate both keys; SWR will refetch and become source of truth
-        mutate(matchPrefix('daily-log', uid, date))
-        mutate(matchPrefix('weight-range', uid))
-        // Clear local shadow so SWR data takes over
-        setLocalWeight(undefined)
+        await Promise.all([
+          mutate(matchPrefix('daily-log', uid, date)),
+          mutate(matchPrefix('weight-range', uid)),
+        ])
+        // Clear local shadow so SWR data takes over (unless the user typed again meanwhile)
+        if (edit === lastEdit.current) setLocalWeight(undefined)
       } catch (err) {
         console.error('Auto-save failed:', err)
       }
       setSaving(false)
-    }, 800)
+    }) }, 800)
   }, [uid, date, mutate, setSaving, setLocalWeight])
 
   function updateWeight(value: number | null) {

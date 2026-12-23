@@ -72,6 +72,15 @@ describe('id만 받는 로그 쓰기는 user_id 조건, 0행이면 FORBIDDEN', (
   })
 })
 
+describe('upsertWorkoutLog(update)', () => {
+  it('보낸 칸만 고친다', async () => {
+    current = fakeDb([{ data: [{ id: 'l1' }] }])
+    await wl.upsertWorkoutLog({ id: 'l1', completed: true, user_id: 'other' })
+    const upd = current.calls.find((c) => c[0] === 'update')![1]
+    expect(JSON.parse(JSON.stringify(upd))).toEqual({ completed: true })
+  })
+})
+
 describe('insert는 클라이언트 값 대신 세션 uid', () => {
   it('upsertWorkoutLog', async () => {
     current = fakeDb([{ data: { id: 'n' } }])

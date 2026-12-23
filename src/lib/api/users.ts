@@ -4,15 +4,8 @@ import { uploadAvatarAction } from './actions'
 export interface User {
   id: string
   username: string
-  has_pin: boolean
-  created_by: string | null
-  created_at: string
-  active?: boolean
   avatar_url?: string | null
 }
-
-// pin_hash는 anon이 못 읽는다(migration-pin-lockdown.sql). '*' 금지.
-export const USER_COLS = 'id, username, created_by, created_at, active, avatar_url, has_pin'
 
 export const searchUsersByUsername = (query: string, excludeId: string): Promise<User[]> =>
   getJSON('searchUsersByUsername', [query, excludeId])

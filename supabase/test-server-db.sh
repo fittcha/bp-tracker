@@ -46,7 +46,8 @@ create table public.checkins (id int);
 SQL
 for t in $TABLES; do
   psql -c "create table public.$t (id uuid primary key default gen_random_uuid(), user_id uuid);
-           grant all on public.$t to anon, authenticated, service_role;
+           grant all on public.$t to public; -- service_role이 PUBLIC에 기대는 경우까지 본다
+          
            alter table public.$t enable row level security;
            create policy open_all on public.$t for all using (true) with check (true);"
 done

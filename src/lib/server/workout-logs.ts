@@ -17,7 +17,8 @@ export async function getWorkoutLogs(date: string, userId: string) {
   return data
 }
 
-export async function upsertWorkoutLog(log: WorkoutLog) {
+// id가 있으면 보낸 칸만 고친다(undefined인 칸은 요청에서 빠진다).
+export async function upsertWorkoutLog(log: Partial<WorkoutLog>) {
   const uid = await requireUserId()
   if (log.id) {
     const { data, error } = await db()

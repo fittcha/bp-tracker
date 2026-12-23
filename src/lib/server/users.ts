@@ -4,8 +4,8 @@ import { db } from './db'
 import { assertSelf } from './own'
 import { requireUserId } from './session'
 
-// pin_hash는 절대 고르지 않는다. '*' 금지.
-const USER_COLS = 'id, username, created_by, created_at, active, avatar_url, has_pin'
+// 남에게 보이는 칸만. pin_hash·has_pin은 절대 고르지 않는다. '*' 금지.
+const USER_COLS = 'id, username, avatar_url'
 const MAX_AVATAR = 2 * 1024 * 1024
 
 export async function searchUsersByUsername(query: string, excludeId: string): Promise<User[]> {

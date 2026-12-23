@@ -56,11 +56,16 @@ export async function startStackChallenge(params: {
 export async function addStackEntry(
   challengeId: string,
   delta: number,
-  currentTotal: number,
   doneDate: string,
 ): Promise<void> {
   await assertOwns('stack_challenges', challengeId, await requireUserId())
-  const applied = delta < 0 ? -Math.min(currentTotal, -delta) : delta
+  let applied = delta
+  if (delta < 0) {
+    const { data, error } = await db().from('stack_entries').select('delta').eq('stack_challenge_id', challengeId)
+    if (error) throw new Error(error.message)
+    const total = ((data ?? []) as { delta: number }[]).reduce((sum, r) => sum + r.delta, 0)
+    applied = -Math.min(Math.max(0, total), -delta)
+  }
   if (applied === 0) return
   const { error } = await db()
     .from('stack_entries')

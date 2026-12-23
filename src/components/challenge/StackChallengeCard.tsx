@@ -9,7 +9,7 @@ import EditStackChallengePopup from './EditStackChallengePopup'
 
 interface Props {
   item: StackChallengeWithEntries
-  onChanged: () => void
+  onChanged: () => unknown
 }
 
 const STEPS = [10, 5, 1] as const
@@ -39,9 +39,9 @@ export default function StackChallengeCard({ item, onChanged }: Props) {
     setBusy(true)
     setPending((p) => p + applied)
     try {
-      await addStackEntry(challenge.id, applied, total, today)
+      await addStackEntry(challenge.id, applied, today)
+      await onChanged() // 새 합이 온 뒤에 보정을 지운다(그 전엔 옛 숫자로 돌아가 보인다)
       setPending(0)
-      onChanged()
     } catch (e) {
       setPending((p) => p - applied) // 되돌리기
       // 쓰기 실패를 콘솔에 삼키지 않는다(마이그레이션 미적용 등 원인 노출)

@@ -72,6 +72,7 @@ export default function PRPage() {
   const { data: paceRecords } = useSWR(userId ? k.prPace(userId) : null, () => getAllPaceRecords(userId))
   const { mutate } = useSWRConfig()
   const [localRm, setLocalRm] = useState<OneRM[]>([])
+  const lastEdit = useRef(0)
 
   const effectiveRecords = localRm.length > 0 ? localRm : (records ?? [])
 
@@ -86,6 +87,7 @@ export default function PRPage() {
   }
 
   function handleWeightChange(exerciseName: string, value: string, unit: string) {
+    const edit = ++lastEdit.current
     setLocalRm(prev => {
       const base = prev.length > 0 ? prev : (records ?? [])
       const idx = base.findIndex(r => r.exercise_name === exerciseName)
@@ -104,8 +106,9 @@ export default function PRPage() {
     debounceTimers.current.set(key, setTimeout(async () => {
       try {
         await upsert1RM(userId, exerciseName, value ? parseFloat(value) : null, unit)
-        mutate(matchPrefix('pr-1rm', userId))
-        setLocalRm([])
+        await mutate(matchPrefix('pr-1rm', userId))
+        // 저장하는 사이 다른 칸을 치고 있으면 임시 입력을 지우지 않는다
+        if (edit === lastEdit.current) setLocalRm([])
       } catch (err) {
         console.error('Failed to save 1RM:', err)
       }

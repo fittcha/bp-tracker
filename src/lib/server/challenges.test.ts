@@ -32,7 +32,7 @@ describe('남의 챌린지 id는 FORBIDDEN, 쓰기 호출 없음', () => {
     ['resetChallenge', () => ch.resetChallenge('c1'), 'delete'],
     ['completeChallenge', () => ch.completeChallenge('c1', 3), 'update'],
     ['deleteChallenge', () => ch.deleteChallenge('c1'), 'delete'],
-    ['addStackEntry', () => stack.addStackEntry('s1', 1, 0, 'x'), 'insert'],
+    ['addStackEntry', () => stack.addStackEntry('s1', 1, 'x'), 'insert'],
     ['archiveStackChallenge', () => stack.archiveStackChallenge('s1'), 'update'],
   ])('%s', async (_n, fn, write) => {
     current = fakeDb([{ data: null }])
@@ -74,8 +74,8 @@ describe('insert는 클라이언트 값 대신 세션 uid', () => {
     expect(ins.user_id).toBe('me')
   })
   it('addStackEntry: 소유 확인 후 감소는 현재 합까지만', async () => {
-    current = fakeDb([{ data: { id: 's1' } }, {}])
-    await stack.addStackEntry('s1', -5, 2, 'x')
+    current = fakeDb([{ data: { id: 's1' } }, { data: [{ delta: 3 }, { delta: -1 }] }, {}])
+    await stack.addStackEntry('s1', -5, 'x')
     const ins = current.calls.find((c) => c[0] === 'insert')![1] as Record<string, unknown>
     expect(ins.delta).toBe(-2)
   })
