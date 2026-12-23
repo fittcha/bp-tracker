@@ -57,14 +57,14 @@ export default function ShareWorkoutModal({ userId, workout, onClose }: Props) {
       setSelected([]); setQuery(''); setResults([]); setDone(true)
       await loadPending()
       setTimeout(() => setDone(false), 1800)
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : '공유에 실패했습니다.')
+    } catch {
+      setErr('공유에 실패했습니다.')
     } finally { setSharing(false) }
   }
 
   async function handleCancel(shareId: string) {
     try { await cancelShare(shareId) }
-    catch (e) { setErr(e instanceof Error ? e.message : '취소에 실패했습니다.') }
+    catch { setErr('취소에 실패했습니다.') }
     finally { await loadPending() } // 상대가 이미 수락·거부했어도 목록은 새로 읽는다
   }
 

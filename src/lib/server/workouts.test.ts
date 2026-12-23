@@ -64,7 +64,7 @@ describe('id만 받는 로그 쓰기는 user_id 조건, 0행이면 FORBIDDEN', (
   it.each([
     ['deleteWorkoutLog', () => wl.deleteWorkoutLog('l1')],
     ['updateCustomExercise', () => wl.updateCustomExercise('l1', { exercise_name: 'x', section: null, custom_sets: null, custom_reps: null })],
-    ['upsertWorkoutLog(update)', () => wl.upsertWorkoutLog({ id: 'l1', completed: true } as never)],
+    ['updateWorkoutLogs', () => wl.updateWorkoutLogs(['l1'], { completed: true })],
   ])('%s', async (_n, fn) => {
     current = fakeDb([{ data: [] }])
     await expect(fn()).rejects.toThrow('FORBIDDEN')
@@ -72,22 +72,21 @@ describe('id만 받는 로그 쓰기는 user_id 조건, 0행이면 FORBIDDEN', (
   })
 })
 
-describe('upsertWorkoutLog(update)', () => {
-  it('보낸 칸만 고친다', async () => {
-    current = fakeDb([{ data: [{ id: 'l1' }] }])
-    await wl.upsertWorkoutLog({ id: 'l1', completed: true, user_id: 'other' })
+describe('updateWorkoutLogs', () => {
+  it('보낸 칸만, 내 것만, 한 번에 고친다', async () => {
+    current = fakeDb([{ data: [{ id: 'l1' }, { id: 'l2' }] }])
+    await wl.updateWorkoutLogs(['l1', 'l2'], { completed: true, user_id: 'other' } as never)
     const upd = current.calls.find((c) => c[0] === 'update')![1]
     expect(JSON.parse(JSON.stringify(upd))).toEqual({ completed: true })
+    expect(current.calls).toContainEqual(['in', 'id', ['l1', 'l2']])
+  })
+  it('남의 id가 섞이면 FORBIDDEN', async () => {
+    current = fakeDb([{ data: [{ id: 'l1' }] }])
+    await expect(wl.updateWorkoutLogs(['l1', 'x'], { completed: true })).rejects.toThrow('FORBIDDEN')
   })
 })
 
 describe('insert는 클라이언트 값 대신 세션 uid', () => {
-  it('upsertWorkoutLog', async () => {
-    current = fakeDb([{ data: { id: 'n' } }])
-    await wl.upsertWorkoutLog({ user_id: 'other', date: 'x' } as never)
-    const ins = current.calls.find((c) => c[0] === 'insert')![1] as Record<string, unknown>
-    expect(ins.user_id).toBe('me')
-  })
   it('createPersonalWorkout', async () => {
     current = fakeDb([{ data: { id: 'w9' } }])
     await wk.createPersonalWorkout('me', 't', null, [])

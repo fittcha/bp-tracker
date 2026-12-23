@@ -21,6 +21,8 @@ export interface WorkoutLog {
   set_lead?: string | null
 }
 
+export type WorkoutLogPatch = Partial<Pick<WorkoutLog, 'completed' | 'weight_lb' | 'weight_unit' | 'memo'>>
+
 export type WorkoutLogJoined = WorkoutLog & {
   workout?: { workout_id: string; title: string; owner_user_id: string | null; program_label: string | null; category: string | null } | null
 }
@@ -36,6 +38,6 @@ export const getWorkoutDatesInRange = (userId: string, startDate: string, endDat
   getJSON('getWorkoutDatesInRange', [userId, startDate, endDate])
 
 export {
-  upsertWorkoutLog, addCustomExercise, updateCustomExercise, deleteWorkoutLog, deleteWorkoutLogs,
+  updateWorkoutLogs, addCustomExercise, updateCustomExercise, deleteWorkoutLog, deleteWorkoutLogs,
   addWorkoutsToDate, addWorkoutToDate,
 } from './actions'

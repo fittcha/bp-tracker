@@ -63,7 +63,7 @@ export async function updateStackChallenge(...a: Parameters<typeof stack.updateS
 export async function createPersonalWorkout(...a: Parameters<typeof wk.createPersonalWorkout>) { return wk.createPersonalWorkout(...a) }
 export async function updatePersonalWorkout(...a: Parameters<typeof wk.updatePersonalWorkout>) { return wk.updatePersonalWorkout(...a) }
 export async function archiveWorkout(id: string) { return wk.archiveWorkout(id) }
-export async function upsertWorkoutLog(...a: Parameters<typeof wl.upsertWorkoutLog>) { return wl.upsertWorkoutLog(...a) }
+export async function updateWorkoutLogs(...a: Parameters<typeof wl.updateWorkoutLogs>) { return wl.updateWorkoutLogs(...a) }
 export async function addCustomExercise(...a: Parameters<typeof wl.addCustomExercise>) { return wl.addCustomExercise(...a) }
 export async function updateCustomExercise(...a: Parameters<typeof wl.updateCustomExercise>) { return wl.updateCustomExercise(...a) }
 export async function deleteWorkoutLog(id: string) { return wl.deleteWorkoutLog(id) }

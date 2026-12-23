@@ -35,7 +35,7 @@ export default function AddWorkoutPopup({ userId, date, onAdded, onClose }: AddW
     isLoading: loading,
     error: fetchErrorRaw,
   } = useSWR(userId ? k.personalWorkouts(userId) : null, () => getPersonalWorkouts(userId))
-  const fetchError = fetchErrorRaw ? (fetchErrorRaw instanceof Error ? fetchErrorRaw.message : '운동 목록을 불러오지 못했습니다.') : null
+  const fetchError = fetchErrorRaw ? '운동 목록을 불러오지 못했습니다.' : null
 
   const [addError, setAddError] = useState<string | null>(null)
   const [selectedCat, setSelectedCat] = useState<string>('전체')
@@ -70,8 +70,8 @@ export default function AddWorkoutPopup({ userId, date, onAdded, onClose }: AddW
     try {
       await addWorkoutToDate(userId, date, workoutId)
       onAdded()
-    } catch (e) {
-      setAddError(e instanceof Error ? e.message : '운동을 담지 못했습니다.')
+    } catch {
+      setAddError('운동을 담지 못했습니다.')
     } finally {
       setAddingId(null)
     }
@@ -101,8 +101,8 @@ export default function AddWorkoutPopup({ userId, date, onAdded, onClose }: AddW
         await addWorkoutToDate(userId, date, w.id)
         onAdded()
       }
-    } catch (e) {
-      setCreateError(e instanceof Error ? e.message : editingId ? '수정에 실패했습니다.' : '생성에 실패했습니다.')
+    } catch {
+      setCreateError(editingId ? '수정에 실패했습니다.' : '생성에 실패했습니다.')
       setSubmitting(false)
     }
   }
@@ -144,8 +144,8 @@ export default function AddWorkoutPopup({ userId, date, onAdded, onClose }: AddW
       setNewCategory(w.category ?? '')
       setGroups(loaded.length > 0 ? loaded : [emptyGroup()])
       setShowCreate(true)
-    } catch (e) {
-      setAddError(e instanceof Error ? e.message : '운동 정보를 불러오지 못했습니다.')
+    } catch {
+      setAddError('운동 정보를 불러오지 못했습니다.')
     }
   }
 
@@ -156,8 +156,8 @@ export default function AddWorkoutPopup({ userId, date, onAdded, onClose }: AddW
     try {
       await archiveWorkout(workoutId)
       mutate(matchPrefix('personal-workouts', userId))
-    } catch (e) {
-      setAddError(e instanceof Error ? e.message : '보관에 실패했습니다.')
+    } catch {
+      setAddError('보관에 실패했습니다.')
     }
   }
 

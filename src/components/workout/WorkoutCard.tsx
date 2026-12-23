@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useSWRConfig } from 'swr'
-import { upsertWorkoutLog, deleteWorkoutLogs, type WorkoutLogJoined } from '@/lib/api/workout-logs'
+import { updateWorkoutLogs, deleteWorkoutLogs, type WorkoutLogJoined, type WorkoutLogPatch } from '@/lib/api/workout-logs'
 import { matchPrefix } from '@/lib/swr/revalidate'
 import { URBAN_CATEGORY } from '@/lib/api/urban'
 
@@ -95,13 +95,13 @@ export default function WorkoutCard({ title, logs, onChanged, onExerciseLongPres
 
   // ── 자동저장 핸들러 (무게 500ms · 단위 500ms · 메모 800ms) ──
   // 바뀐 칸만 보낸다: 화면이 옛 캐시일 때 다른 칸의 저장된 값을 옛값으로 덮지 않게.
-  function save(id: string, patch: Partial<Pick<WorkoutLogJoined, 'completed' | 'weight_lb' | 'weight_unit' | 'memo'>>) {
-    setItems((prev) => prev.map((l) => (l.id === id ? { ...l, ...patch } : l)))
-    const key = `${id}:${Object.keys(patch)}`
+  function save(ids: string[], patch: WorkoutLogPatch) {
+    setItems((prev) => prev.map((l) => (l.id && ids.includes(l.id) ? { ...l, ...patch } : l)))
+    const keys = ids.map((id) => `${id}:${Object.keys(patch)}`)
     return () => {
-      upsertWorkoutLog({ id, ...patch })
-        .then(() => { setFailed((prev) => prev.filter((k) => k !== key)); invalidateHomeKeys() })
-        .catch((err) => { console.error('Failed to save workout log:', err); setFailed((prev) => [...prev, key]) })
+      updateWorkoutLogs(ids, patch)
+        .then(() => { setFailed((prev) => prev.filter((k) => !keys.includes(k))); invalidateHomeKeys() })
+        .catch((err) => { console.error('Failed to save workout log:', err); setFailed((prev) => [...prev, ...keys]) })
     }
   }
   function debounce(key: string, fn: () => void, ms: number) {
@@ -110,15 +110,14 @@ export default function WorkoutCard({ title, logs, onChanged, onExerciseLongPres
   }
 
   function handleToggleComplete(id: string, completed: boolean) {
-    save(id, { completed })()
+    save([id], { completed })()
   }
 
   function toggleWeightInput(id: string) {
     // 닫을 때: 무게 초기화 + 저장
     if (weightOpen[id]) {
       clearTimeout(debounceRef.current[id])
-      const send = save(id, { weight_lb: null, weight_unit: 'lb' })
-      if (items.find((l) => l.id === id)?.weight_lb != null) send()
+      save([id], { weight_lb: null, weight_unit: 'lb' })() // 방금 지운 값의 저장을 취소했을 수 있어 늘 보낸다
     }
     setWeightOpen((prev) => ({ ...prev, [id]: !prev[id] }))
   }
@@ -126,17 +125,17 @@ export default function WorkoutCard({ title, logs, onChanged, onExerciseLongPres
   // 무게와 단위는 타이머를 함께 쓰므로 늘 같이 보낸다
   function handleWeightChange(id: string, weight: number | null) {
     const unit = items.find((l) => l.id === id)?.weight_unit ?? 'lb'
-    debounce(id, save(id, { weight_lb: weight, weight_unit: unit }), 500)
+    debounce(id, save([id], { weight_lb: weight, weight_unit: unit }), 500)
   }
 
   function handleUnitToggle(id: string) {
     const log = items.find((l) => l.id === id)
     if (!log) return
-    debounce(id, save(id, { weight_lb: log.weight_lb, weight_unit: log.weight_unit === 'lb' ? 'kg' : 'lb' }), 500)
+    debounce(id, save([id], { weight_lb: log.weight_lb, weight_unit: log.weight_unit === 'lb' ? 'kg' : 'lb' }), 500)
   }
 
   function handleMemoChange(logId: string, memo: string) {
-    debounce(`memo_${logId}`, save(logId, { memo: memo || null }), 800)
+    debounce(`memo_${logId}`, save([logId], { memo: memo || null }), 800)
   }
 
   // ── 섹션 단위로 그룹핑 (등장 순서 보존) ──
@@ -188,9 +187,8 @@ export default function WorkoutCard({ title, logs, onChanged, onExerciseLongPres
 
   function handleCardToggle() {
     const newState = !allDone
-    for (const item of items) {
-      if (item.id && item.completed !== newState) handleToggleComplete(item.id, newState)
-    }
+    const ids = items.filter((l) => l.completed !== newState).map((l) => l.id).filter((id): id is string => !!id)
+    if (ids.length > 0) save(ids, { completed: newState })()
     // 즉시 재조회(onChanged) 하지 않음 — upsert 완료 전 재조회가 낙관적 상태를 되돌리는 레이스 방지
   }
 
@@ -205,9 +203,9 @@ export default function WorkoutCard({ title, logs, onChanged, onExerciseLongPres
       await deleteWorkoutLogs(ids)
       onChanged?.()
       invalidateHomeKeys()
-    } catch (e) {
+    } catch {
       setRemoving(false)
-      window.alert(e instanceof Error ? e.message : '삭제에 실패했습니다.')
+      window.alert('삭제에 실패했습니다.')
     }
   }
 

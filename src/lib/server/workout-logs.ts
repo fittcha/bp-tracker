@@ -1,5 +1,5 @@
 import type { WorkoutExercise } from '@/lib/api/workouts'
-import type { WorkoutLog, WorkoutLogJoined } from '@/lib/api/workout-logs'
+import type { WorkoutLog, WorkoutLogJoined, WorkoutLogPatch } from '@/lib/api/workout-logs'
 import { buildLogRowsForWorkouts } from '@/lib/workout/log-rows'
 import { db } from './db'
 import { requireUserId } from './session'
@@ -17,27 +17,17 @@ export async function getWorkoutLogs(date: string, userId: string) {
   return data
 }
 
-// id가 있으면 보낸 칸만 고친다(undefined인 칸은 요청에서 빠진다).
-export async function upsertWorkoutLog(log: Partial<WorkoutLog>) {
+// 보낸 칸만 고친다(undefined인 칸은 요청에서 빠진다). 여러 줄도 한 번에.
+export async function updateWorkoutLogs(ids: string[], patch: WorkoutLogPatch): Promise<void> {
   const uid = await requireUserId()
-  if (log.id) {
-    const { data, error } = await db()
-      .from('workout_logs')
-      .update({ completed: log.completed, weight_lb: log.weight_lb, weight_unit: log.weight_unit, memo: log.memo })
-      .eq('id', log.id)
-      .eq('user_id', uid)
-      .select('id')
-    if (error) throw new Error(error.message)
-    assertAffected(data)
-  } else {
-    const { data, error } = await db()
-      .from('workout_logs')
-      .insert({ ...log, user_id: uid })
-      .select()
-      .single()
-    if (error) throw new Error(error.message)
-    return data
-  }
+  const { data, error } = await db()
+    .from('workout_logs')
+    .update({ completed: patch.completed, weight_lb: patch.weight_lb, weight_unit: patch.weight_unit, memo: patch.memo })
+    .in('id', ids)
+    .eq('user_id', uid)
+    .select('id')
+  if (error) throw new Error(error.message)
+  if (data.length !== ids.length) throw new Error('FORBIDDEN')
 }
 
 async function insertLogs(logs: Omit<WorkoutLog, 'id'>[]): Promise<WorkoutLog[]> {
