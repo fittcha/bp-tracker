@@ -39,8 +39,6 @@ revoke execute on function public.verify_pin(uuid, text) from public, anon, auth
 grant execute on function public.set_pin(uuid, text) to service_role;
 grant execute on function public.verify_pin(uuid, text) to service_role;
 
-drop table if exists public.chat_messages, public.quiz_logs, public.checkins;
-
 alter default privileges in schema public revoke all on tables from anon, authenticated;
 alter default privileges in schema public revoke all on functions from anon, authenticated;
 alter default privileges in schema public revoke all on sequences from anon, authenticated;

@@ -42,7 +42,8 @@ create table public.users (
 insert into public.users (id, username, pin_hash) values ('00000000-0000-0000-0000-000000000001','old','1234');
 create table public.chat_messages (id int);
 create table public.quiz_logs (id int);
-create table public.checkins (id int);
+create table public.checkins (id int primary key);
+create table public.chat_sessions (id int, checkin_id int references public.checkins(id)); -- 운영과 같은 참조(다른 앱)
 SQL
 for t in $TABLES; do
   psql -c "create table public.$t (id uuid primary key default gen_random_uuid(), user_id uuid);
@@ -106,8 +107,7 @@ check "anon: storage select 유지" "0" "$(anon "select count(*) from storage.ob
 check "service_role: workouts select" "0" "$(psql -c "set role service_role; select count(*) from public.workouts")"
 check "service_role: user_sessions insert" "t" "$(psql -c "set role service_role; insert into public.user_sessions(token,user_id,expires_at) values ('t','00000000-0000-0000-0000-000000000001', now()+interval '1 day') returning true" | tail -1)"
 check "service_role: verify_pin 실행" "t" "$(psql -c "set role service_role; select verify_pin('00000000-0000-0000-0000-000000000001','1234')")"
-check "chat_messages 없음" "" "$(psql -c "select to_regclass('public.chat_messages')")"
-check "quiz_logs·checkins 없음" "" "$(psql -c "select coalesce(to_regclass('public.quiz_logs')::text,'')||coalesce(to_regclass('public.checkins')::text,'')")"
+check "다른 앱 테이블은 그대로" "4" "$(psql -c "select count(*) from pg_tables where schemaname='public' and tablename in ('chat_messages','quiz_logs','checkins','chat_sessions')")"
 check "앱 테이블 정책 0개" "0" "$(psql -c "select count(*) from pg_policies where schemaname='public'")"
 
 exit $fail

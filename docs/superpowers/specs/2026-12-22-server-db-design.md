@@ -26,7 +26,7 @@
 2. 86개 함수를 한 번에 옮기고, 마지막에 anon 권한을 모두 회수한다.
 3. 세션은 DB 테이블 + httpOnly 쿠키(무작위 토큰). 자동 로그인 켜면 1년, 끄면 브라우저 세션 쿠키. 배포 후 전원 재로그인.
 4. 아바타 업로드도 서버로.
-5. 빈 테이블 `chat_messages`·`quiz_logs`·`checkins`(0행 확인) 삭제.
+5. ~~빈 테이블 `chat_messages`·`quiz_logs`·`checkins` 삭제~~ → 12-23 취소. 다른 앱(공부 로드맵)의 테이블이었다.
 6. service role 키는 사장이 Vercel·`.env.local`에 `SUPABASE_SERVICE_ROLE_KEY`로 넣는다.
 7. 계획 후 subagent-driven으로 구현.
 
@@ -98,7 +98,7 @@
 2. public의 앱 테이블 22개 + `user_sessions`: `revoke all ... from public, anon, authenticated`. RLS를 켜고 기존 `using (true)` 정책을 지운다(service role은 RLS를 건너뛴다).
 3. 함수 `set_pin`·`verify_pin`: `revoke execute ... from public, anon, authenticated`, `grant execute ... to service_role`.
 4. storage: `avatars`·`food-images` 버킷의 anon insert/update/delete 정책을 지운다. 읽기 정책은 남긴다(공개 이미지 URL).
-5. `drop table chat_messages, quiz_logs, checkins`(0행 확인 뒤).
+5. (취소) 테이블 삭제는 하지 않는다.
 - 앞으로 public에 새 테이블을 만들 때 anon이 자동으로 권한을 받지 않게 `alter default privileges in schema public revoke all on tables from anon, authenticated;`도 넣는다.
 
 ### 5. 배포 순서
