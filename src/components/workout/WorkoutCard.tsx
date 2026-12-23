@@ -116,8 +116,10 @@ export default function WorkoutCard({ title, logs, onChanged, onExerciseLongPres
   function toggleWeightInput(id: string) {
     // 닫을 때: 무게 초기화 + 저장
     if (weightOpen[id]) {
+      const touched = debounceRef.current[id] != null // 이 화면에서 건드린 칸(방금 지운 값의 저장을 취소했을 수 있다)
       clearTimeout(debounceRef.current[id])
-      save([id], { weight_lb: null, weight_unit: 'lb' })() // 방금 지운 값의 저장을 취소했을 수 있어 늘 보낸다
+      const send = save([id], { weight_lb: null, weight_unit: 'lb' })
+      if (touched || items.find((l) => l.id === id)?.weight_lb != null) send()
     }
     setWeightOpen((prev) => ({ ...prev, [id]: !prev[id] }))
   }
