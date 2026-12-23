@@ -91,16 +91,17 @@ export default function WorkoutCard({ title, logs, onChanged, onExerciseLongPres
   }, [logs])
 
   const debounceRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
-  const [saveFailed, setSaveFailed] = useState(false)
+  const [failed, setFailed] = useState<string[]>([]) // 저장에 실패한 칸. 같은 칸이 다시 성공해야 빠진다
 
   // ── 자동저장 핸들러 (무게 500ms · 단위 500ms · 메모 800ms) ──
   // 바뀐 칸만 보낸다: 화면이 옛 캐시일 때 다른 칸의 저장된 값을 옛값으로 덮지 않게.
   function save(id: string, patch: Partial<Pick<WorkoutLogJoined, 'completed' | 'weight_lb' | 'weight_unit' | 'memo'>>) {
     setItems((prev) => prev.map((l) => (l.id === id ? { ...l, ...patch } : l)))
+    const key = `${id}:${Object.keys(patch)}`
     return () => {
       upsertWorkoutLog({ id, ...patch })
-        .then(() => { setSaveFailed(false); invalidateHomeKeys() })
-        .catch((err) => { console.error('Failed to save workout log:', err); setSaveFailed(true) })
+        .then(() => { setFailed((prev) => prev.filter((k) => k !== key)); invalidateHomeKeys() })
+        .catch((err) => { console.error('Failed to save workout log:', err); setFailed((prev) => [...prev, key]) })
     }
   }
   function debounce(key: string, fn: () => void, ms: number) {
@@ -212,7 +213,7 @@ export default function WorkoutCard({ title, logs, onChanged, onExerciseLongPres
 
   return (
     <div className="bg-surface border border-border rounded-xl overflow-hidden">
-      {saveFailed && <p role="alert" className="px-4 py-1.5 text-xs text-danger">저장에 실패했어요. 잠시 후 다시 시도해 주세요.</p>}
+      {failed.length > 0 && <p role="alert" className="px-4 py-1.5 text-xs text-danger">저장에 실패했어요. 잠시 후 다시 시도해 주세요.</p>}
       {/* 카드 헤더: 완료 토글 + 운동 제목 + 공용/개인 뱃지 + 메모 토글 */}
       <div className="px-4 py-1.5 bg-background border-b border-border flex items-center gap-2">
         <button
