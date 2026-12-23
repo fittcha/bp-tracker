@@ -1,5 +1,5 @@
-import { supabase } from '@/lib/supabase'
-import { deriveProgram, type CurrentProgram, type ProgramRow } from '@/lib/workout/program-week'
+import { getJSON } from './http'
+import type { CurrentProgram } from '@/lib/workout/program-week'
 
 export interface Workout {
   id: string
@@ -30,112 +30,12 @@ export interface WorkoutExercise {
   set_lead?: string | null   // 그룹 위 연결자('into'|자유텍스트|null)
 }
 
-// 추가 팝업용: 본인 개인 운동만(공용 제외). 카테고리→sort_order 순. 공용은 요일 자동 제공이라 여기 없음.
-export async function getPersonalWorkouts(userId: string): Promise<Workout[]> {
-  const { data, error } = await supabase
-    .from('workouts')
-    .select('*')
-    .eq('owner_user_id', userId)
-    .eq('archived', false)
-    .order('category', { ascending: true, nullsFirst: false })
-    .order('sort_order', { ascending: true })
-  if (error) throw error
-  return (data ?? []) as Workout[]
-}
-
-// 그 요일에 매핑된 공용 기본운동
-export async function getDefaultWorkoutsForWeekday(weekday: number): Promise<Workout[]> {
-  const { data, error } = await supabase
-    .from('workouts')
-    .select('*')
-    .is('owner_user_id', null)
-    .eq('default_weekday', weekday)
-    .eq('archived', false)
-    .order('sort_order', { ascending: true })
-  if (error) throw error
-  return (data ?? []) as Workout[]
-}
-
-// 그 날짜에 배정된 공용 프로그램 세션 (날짜 기반). owner=공용, sort_order 순.
-export async function getWorkoutsForDate(date: string): Promise<Workout[]> {
-  const { data, error } = await supabase
-    .from('workouts')
-    .select('*')
-    .is('owner_user_id', null)
-    .eq('program_date', date)
-    .eq('archived', false)
-    .order('sort_order', { ascending: true })
-  if (error) throw error
-  return (data ?? []) as Workout[]
-}
-
 export type { CurrentProgram }
 
-// 홈 배너용: 활성 공용 프로그램의 진행 상태. 주차 판정은 program-week.deriveProgram(라벨 기준).
-export async function getCurrentProgram(today: string): Promise<CurrentProgram | null> {
-  const { data, error } = await supabase
-    .from('workouts')
-    .select('program_date, program_label')
-    .is('owner_user_id', null)
-    .not('program_date', 'is', null)
-    .not('program_label', 'is', null)
-    .eq('archived', false)
-    .order('program_date', { ascending: true })
-  if (error) throw error
-  return deriveProgram((data ?? []) as ProgramRow[], today)
-}
+export const getPersonalWorkouts = (userId: string): Promise<Workout[]> => getJSON('getPersonalWorkouts', [userId])
+export const getDefaultWorkoutsForWeekday = (weekday: number): Promise<Workout[]> => getJSON('getDefaultWorkoutsForWeekday', [weekday])
+export const getWorkoutsForDate = (date: string): Promise<Workout[]> => getJSON('getWorkoutsForDate', [date])
+export const getCurrentProgram = (today: string): Promise<CurrentProgram | null> => getJSON('getCurrentProgram', [today])
+export const getWorkoutExercises = (workoutId: string): Promise<WorkoutExercise[]> => getJSON('getWorkoutExercises', [workoutId])
 
-export async function getWorkoutExercises(workoutId: string): Promise<WorkoutExercise[]> {
-  const { data, error } = await supabase
-    .from('workout_exercises')
-    .select('*')
-    .eq('workout_id', workoutId)
-    .order('sort_order', { ascending: true })
-  if (error) throw error
-  return (data ?? []) as WorkoutExercise[]
-}
-
-export async function createPersonalWorkout(
-  userId: string,
-  title: string,
-  category: string | null,
-  exercises: Omit<WorkoutExercise, 'id' | 'workout_id'>[],
-): Promise<Workout> {
-  const { data: w, error: we } = await supabase
-    .from('workouts')
-    .insert({ title, owner_user_id: userId, created_by: userId, default_weekday: null, category })
-    .select()
-    .single()
-  if (we) throw we
-  const workout = w as Workout
-  if (exercises.length > 0) {
-    const rows = exercises.map((ex, i) => ({ ...ex, workout_id: workout.id, sort_order: ex.sort_order ?? i }))
-    const { error: ee } = await supabase.from('workout_exercises').insert(rows)
-    if (ee) throw ee
-  }
-  return workout
-}
-
-// 개인 운동 수정: 제목 갱신 + 동작 전량 교체(간단·견고). 기존 로그의 exercise_name은 복사본이라 영향 없음.
-export async function updatePersonalWorkout(
-  workoutId: string,
-  title: string,
-  category: string | null,
-  exercises: Omit<WorkoutExercise, 'id' | 'workout_id'>[],
-): Promise<void> {
-  const { error: te } = await supabase.from('workouts').update({ title, category }).eq('id', workoutId)
-  if (te) throw te
-  const { error: de } = await supabase.from('workout_exercises').delete().eq('workout_id', workoutId)
-  if (de) throw de
-  if (exercises.length > 0) {
-    const rows = exercises.map((ex, i) => ({ ...ex, workout_id: workoutId, sort_order: ex.sort_order ?? i }))
-    const { error: ie } = await supabase.from('workout_exercises').insert(rows)
-    if (ie) throw ie
-  }
-}
-
-export async function archiveWorkout(workoutId: string): Promise<void> {
-  const { error } = await supabase.from('workouts').update({ archived: true }).eq('id', workoutId)
-  if (error) throw error
-}
-
+export { createPersonalWorkout, updatePersonalWorkout, archiveWorkout } from './actions'

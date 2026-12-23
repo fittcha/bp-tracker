@@ -4,7 +4,9 @@ import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import PinInput from '@/components/auth/PinInput'
 import { setLoggedInUser, getLastUsername, setLastUsername } from '@/lib/auth'
-import { getUserByUsername, setUserPin, verifyPin, type User } from '@/lib/api/users'
+import { getJSON } from '@/lib/api/http'
+import { loginAction, setupPinAction } from '@/lib/api/actions'
+import type { AuthUser } from '@/lib/auth'
 
 type Step = 'username' | 'pin-setup' | 'pin-setup-confirm' | 'pin-verify'
 
@@ -16,7 +18,6 @@ export default function LoginPage() {
   const [usernameError, setUsernameError] = useState('')
   const [loading, setLoading] = useState(false)
   const [pinError, setPinError] = useState(false)
-  const [user, setUser] = useState<User | null>(null)
   const [setupPin, setSetupPin] = useState('')
 
   useEffect(() => {
@@ -28,17 +29,12 @@ export default function LoginPage() {
     setUsernameError('')
     setLoading(true)
     try {
-      const found = await getUserByUsername(username.trim())
-      if (!found) {
+      const found = await getJSON<{ exists: boolean; hasPin: boolean }>('lookupUser', [username.trim()])
+      if (!found.exists) {
         setUsernameError('등록되지 않은 사용자입니다')
         return
       }
-      setUser(found)
-      if (!found.has_pin) {
-        setStep('pin-setup')
-      } else {
-        setStep('pin-verify')
-      }
+      setStep(found.hasPin ? 'pin-verify' : 'pin-setup')
     } catch {
       setUsernameError('오류가 발생했습니다')
     } finally {
@@ -46,7 +42,7 @@ export default function LoginPage() {
     }
   }
 
-  function completeLogin(u: User) {
+  function completeLogin(u: AuthUser) {
     setLastUsername(u.username)
     setLoggedInUser({ id: u.id, username: u.username }, autoLogin)
     router.push('/')
@@ -64,29 +60,25 @@ export default function LoginPage() {
       setPinError(true)
       return
     }
-    if (!user) return
     try {
-      await setUserPin(user.id, pin)
-      completeLogin(user)
+      const u = await setupPinAction(username.trim(), pin, autoLogin)
+      if (u) completeLogin(u)
+      else setPinError(true)
     } catch {
       setPinError(true)
     }
-  }, [setupPin, user, autoLogin])
+  }, [setupPin, username, autoLogin])
 
   // PIN verify
   const handleVerifyPin = useCallback(async (pin: string) => {
-    if (!user) return
     try {
-      const ok = await verifyPin(user.id, pin)
-      if (ok) {
-        completeLogin(user)
-      } else {
-        setPinError(true)
-      }
+      const u = await loginAction(username.trim(), pin, autoLogin)
+      if (u) completeLogin(u)
+      else setPinError(true)
     } catch {
       setPinError(true)
     }
-  }, [user, autoLogin])
+  }, [username, autoLogin])
 
   const handlePinErrorReset = useCallback(() => {
     setPinError(false)

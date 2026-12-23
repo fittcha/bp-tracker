@@ -4,9 +4,9 @@ import { useState, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import useSWR, { useSWRConfig } from 'swr'
 import { toDateString } from '@/lib/utils'
-import { getDailyLog, upsertDailyLog, DailyLog } from '@/lib/api/daily-logs'
+import { getDailyLog, upsertDailyLog, getWeightSeries, DailyLog } from '@/lib/api/daily-logs'
 import { getLoggedInUser, logout } from '@/lib/auth'
-import { supabase } from '@/lib/supabase'
+import { logoutAction } from '@/lib/api/actions'
 import WeightChart from '@/components/summary/WeightChart'
 import AvatarEditor from '@/components/profile/AvatarEditor'
 import { k } from '@/lib/swr/keys'
@@ -48,6 +48,9 @@ export default function MyPage() {
   // Local weight state for optimistic editing while typing; null = follow SWR
   const [localWeight, setLocalWeight] = useState<number | null | undefined>(undefined)
   const debounceRef = useRef<NodeJS.Timeout | null>(null)
+  const lastEdit = useRef(0)
+  // 읽고 쓰는 저장이 겹치면 행이 두 번 만들어질 수 있어 한 줄로 세운다
+  const saveQueue = useRef<Promise<void>>(Promise.resolve())
 
   // Selected-date daily log
   const { data: swrLog } = useSWR(
@@ -59,13 +62,7 @@ export default function MyPage() {
   const { data: weightData } = useSWR(
     uid ? k.weightRange(uid, '', '') : null,
     async () => {
-      const { data } = await supabase
-        .from('daily_logs')
-        .select('date, weight_kg')
-        .eq('user_id', uid)
-        .order('date', { ascending: true })
-
-      const rows: DailyLogRow[] = data || []
+      const rows: DailyLogRow[] = await getWeightSeries(uid)
       const weighedLogs = rows.filter(l => l.weight_kg != null)
       if (!weighedLogs.length) return []
       const logMap = new Map(weighedLogs.map(l => [l.date, l.weight_kg!]))
@@ -91,8 +88,9 @@ export default function MyPage() {
   const displayWeight = localWeight !== undefined ? localWeight : log.weight_kg
 
   const autoSave = useCallback((weight: number | null) => {
+    const edit = ++lastEdit.current
     if (debounceRef.current) clearTimeout(debounceRef.current)
-    debounceRef.current = setTimeout(async () => {
+    debounceRef.current = setTimeout(() => { saveQueue.current = saveQueue.current.then(async () => {
       setSaving(true)
       try {
         // Read existing row first to preserve archived season1 columns
@@ -102,15 +100,17 @@ export default function MyPage() {
           : { ...emptyLog(date), weight_kg: weight, user_id: uid }
         await upsertDailyLog({ ...toSave, user_id: uid })
         // Invalidate both keys; SWR will refetch and become source of truth
-        mutate(matchPrefix('daily-log', uid, date))
-        mutate(matchPrefix('weight-range', uid))
-        // Clear local shadow so SWR data takes over
-        setLocalWeight(undefined)
+        await Promise.all([
+          mutate(matchPrefix('daily-log', uid, date)),
+          mutate(matchPrefix('weight-range', uid)),
+        ])
+        // Clear local shadow so SWR data takes over (unless the user typed again meanwhile)
+        if (edit === lastEdit.current) setLocalWeight(undefined)
       } catch (err) {
         console.error('Auto-save failed:', err)
       }
       setSaving(false)
-    }, 800)
+    }) }, 800)
   }, [uid, date, mutate, setSaving, setLocalWeight])
 
   function updateWeight(value: number | null) {
@@ -176,7 +176,7 @@ export default function MyPage() {
       <WeightChart data={weightData ?? []} />
 
       <button
-        onClick={() => { logout(); router.push('/login') }}
+        onClick={async () => { try { await logoutAction() } catch {} logout(); router.push('/login') }}
         className="w-full py-3 text-sm text-danger border border-border rounded-xl bg-surface"
       >
         로그아웃

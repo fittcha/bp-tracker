@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useSWRConfig } from 'swr'
-import { upsertWorkoutLog, deleteWorkoutLogs, type WorkoutLogJoined } from '@/lib/api/workout-logs'
+import { updateWorkoutLogs, deleteWorkoutLogs, type WorkoutLogJoined, type WorkoutLogPatch } from '@/lib/api/workout-logs'
 import { matchPrefix } from '@/lib/swr/revalidate'
 import { URBAN_CATEGORY } from '@/lib/api/urban'
 
@@ -91,70 +91,53 @@ export default function WorkoutCard({ title, logs, onChanged, onExerciseLongPres
   }, [logs])
 
   const debounceRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
+  const [failed, setFailed] = useState<string[]>([]) // 저장에 실패한 칸. 같은 칸이 다시 성공해야 빠진다
 
   // ── 자동저장 핸들러 (무게 500ms · 단위 500ms · 메모 800ms) ──
+  // 바뀐 칸만 보낸다: 화면이 옛 캐시일 때 다른 칸의 저장된 값을 옛값으로 덮지 않게.
+  function save(ids: string[], patch: WorkoutLogPatch) {
+    setItems((prev) => prev.map((l) => (l.id && ids.includes(l.id) ? { ...l, ...patch } : l)))
+    const keys = ids.map((id) => `${id}:${Object.keys(patch)}`)
+    return () => {
+      updateWorkoutLogs(ids, patch)
+        .then(() => { setFailed((prev) => prev.filter((k) => !keys.includes(k))); invalidateHomeKeys() })
+        .catch((err) => { console.error('Failed to save workout log:', err); setFailed((prev) => [...prev, ...keys]) })
+    }
+  }
+  function debounce(key: string, fn: () => void, ms: number) {
+    clearTimeout(debounceRef.current[key])
+    debounceRef.current[key] = setTimeout(fn, ms)
+  }
+
   function handleToggleComplete(id: string, completed: boolean) {
-    setItems((prev) => {
-      const log = prev.find((l) => l.id === id)
-      if (log) {
-        upsertWorkoutLog({ ...log, completed }).then(() => invalidateHomeKeys())
-      }
-      return prev.map((l) => (l.id === id ? { ...l, completed } : l))
-    })
+    save([id], { completed })()
   }
 
   function toggleWeightInput(id: string) {
-    setWeightOpen((prev) => {
-      const wasOpen = prev[id]
-      if (wasOpen) {
-        // 닫을 때: 무게 초기화 + 저장
-        setItems((p) => {
-          const log = p.find((l) => l.id === id)
-          if (log && log.weight_lb != null) upsertWorkoutLog({ ...log, weight_lb: null, weight_unit: 'lb' })
-          return p.map((l) => (l.id === id ? { ...l, weight_lb: null, weight_unit: 'lb' as const } : l))
-        })
-      }
-      return { ...prev, [id]: !wasOpen }
-    })
+    // 닫을 때: 무게 초기화 + 저장
+    if (weightOpen[id]) {
+      const touched = debounceRef.current[id] != null // 이 화면에서 건드린 칸(방금 지운 값의 저장을 취소했을 수 있다)
+      clearTimeout(debounceRef.current[id])
+      const send = save([id], { weight_lb: null, weight_unit: 'lb' })
+      if (touched || items.find((l) => l.id === id)?.weight_lb != null) send()
+    }
+    setWeightOpen((prev) => ({ ...prev, [id]: !prev[id] }))
   }
 
+  // 무게와 단위는 타이머를 함께 쓰므로 늘 같이 보낸다
   function handleWeightChange(id: string, weight: number | null) {
-    setItems((prev) => prev.map((l) => (l.id === id ? { ...l, weight_lb: weight } : l)))
-    if (debounceRef.current[id]) clearTimeout(debounceRef.current[id])
-    debounceRef.current[id] = setTimeout(() => {
-      setItems((prev) => {
-        const log = prev.find((l) => l.id === id)
-        if (log) upsertWorkoutLog({ ...log, weight_lb: weight }).then(() => invalidateHomeKeys())
-        return prev
-      })
-    }, 500)
+    const unit = items.find((l) => l.id === id)?.weight_unit ?? 'lb'
+    debounce(id, save([id], { weight_lb: weight, weight_unit: unit }), 500)
   }
 
   function handleUnitToggle(id: string) {
-    setItems((prev) => {
-      const log = prev.find((l) => l.id === id)
-      if (!log) return prev
-      const newUnit = log.weight_unit === 'lb' ? ('kg' as const) : ('lb' as const)
-      const updated = { ...log, weight_unit: newUnit }
-      if (debounceRef.current[id]) clearTimeout(debounceRef.current[id])
-      debounceRef.current[id] = setTimeout(() => {
-        upsertWorkoutLog(updated).then(() => invalidateHomeKeys())
-      }, 500)
-      return prev.map((l) => (l.id === id ? updated : l))
-    })
+    const log = items.find((l) => l.id === id)
+    if (!log) return
+    debounce(id, save([id], { weight_lb: log.weight_lb, weight_unit: log.weight_unit === 'lb' ? 'kg' : 'lb' }), 500)
   }
 
   function handleMemoChange(logId: string, memo: string) {
-    setItems((prev) => prev.map((l) => (l.id === logId ? { ...l, memo } : l)))
-    const key = `memo_${logId}`
-    if (debounceRef.current[key]) clearTimeout(debounceRef.current[key])
-    debounceRef.current[key] = setTimeout(() => {
-      setItems((prev) => {
-        const log = prev.find((l) => l.id === logId)
-        if (log) upsertWorkoutLog({ ...log, memo: memo || null }).then(() => invalidateHomeKeys())
-        return prev
-      })
-    }, 800)
+    debounce(`memo_${logId}`, save([logId], { memo: memo || null }), 800)
   }
 
   // ── 섹션 단위로 그룹핑 (등장 순서 보존) ──
@@ -206,9 +189,8 @@ export default function WorkoutCard({ title, logs, onChanged, onExerciseLongPres
 
   function handleCardToggle() {
     const newState = !allDone
-    for (const item of items) {
-      if (item.id && item.completed !== newState) handleToggleComplete(item.id, newState)
-    }
+    const ids = items.filter((l) => l.completed !== newState).map((l) => l.id).filter((id): id is string => !!id)
+    if (ids.length > 0) save(ids, { completed: newState })()
     // 즉시 재조회(onChanged) 하지 않음 — upsert 완료 전 재조회가 낙관적 상태를 되돌리는 레이스 방지
   }
 
@@ -223,14 +205,15 @@ export default function WorkoutCard({ title, logs, onChanged, onExerciseLongPres
       await deleteWorkoutLogs(ids)
       onChanged?.()
       invalidateHomeKeys()
-    } catch (e) {
+    } catch {
       setRemoving(false)
-      window.alert(e instanceof Error ? e.message : '삭제에 실패했습니다.')
+      window.alert('삭제에 실패했습니다.')
     }
   }
 
   return (
     <div className="bg-surface border border-border rounded-xl overflow-hidden">
+      {failed.length > 0 && <p role="alert" className="px-4 py-1.5 text-xs text-danger">저장에 실패했어요. 잠시 후 다시 시도해 주세요.</p>}
       {/* 카드 헤더: 완료 토글 + 운동 제목 + 공용/개인 뱃지 + 메모 토글 */}
       <div className="px-4 py-1.5 bg-background border-b border-border flex items-center gap-2">
         <button

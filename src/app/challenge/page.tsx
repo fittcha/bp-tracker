@@ -19,10 +19,10 @@ export default function ChallengePage() {
   const { mutate } = useSWRConfig()
   const [addOpen, setAddOpen] = useState(false)
 
-  const reload = () => {
-    void mutate(matchPrefix('challenges', uid))
-    void mutate(matchPrefix('stack-challenges', uid))
-  }
+  const reload = () => Promise.all([
+    mutate(matchPrefix('challenges', uid)),
+    mutate(matchPrefix('stack-challenges', uid)),
+  ])
 
   const actives: ActiveChallenge[] = data?.actives ?? []
   const templateMap: Record<string, ChallengeTemplate> = useMemo(

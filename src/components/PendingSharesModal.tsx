@@ -21,15 +21,16 @@ export default function PendingSharesGate({ uid }: { uid: string }) {
     setBusyId(id)
     try {
       await acceptShare(id)
-      mutate(k.pendingShares(uid))
       mutate(matchPrefix('personal-workouts', uid))
-    } finally { setBusyId(null) }
+    } catch (err) { console.error('Failed to accept share:', err) }
+    finally { mutate(k.pendingShares(uid)); setBusyId(null) } // 보낸 사람이 취소했어도 목록은 새로 읽는다
   }
 
   async function handleReject(id: string) {
     setBusyId(id)
-    try { await rejectShare(id); mutate(k.pendingShares(uid)) }
-    finally { setBusyId(null) }
+    try { await rejectShare(id) }
+    catch (err) { console.error('Failed to reject share:', err) }
+    finally { mutate(k.pendingShares(uid)); setBusyId(null) }
   }
 
   const isProcessing = busyId !== null

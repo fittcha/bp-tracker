@@ -65,8 +65,8 @@ export default function UrbanTrainingPopup({ userId, date, onAdded, onClose }: P
     try {
       await addWorkoutToDate(userId, date, selected.id)
       onAdded()
-    } catch (e) {
-      setError(e instanceof Error ? e.message : '운동을 담지 못했습니다.')
+    } catch {
+      setError('운동을 담지 못했습니다.')
       setAdding(false)
     }
   }
@@ -104,8 +104,8 @@ export default function UrbanTrainingPopup({ userId, date, onAdded, onClose }: P
       setEditing({ id: w.id })
       setFormTitle(w.title)
       setFormGroups(loaded.length > 0 ? loaded : [emptyGroup()])
-    } catch (e) {
-      setError(e instanceof Error ? e.message : '동작을 불러오지 못했습니다.')
+    } catch {
+      setError('동작을 불러오지 못했습니다.')
     }
   }
 
@@ -129,8 +129,8 @@ export default function UrbanTrainingPopup({ userId, date, onAdded, onClose }: P
       if (editing.id) await mutate(k.urbanExercises(editing.id))
       setEditing(null)
       setSelected(null)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : '저장하지 못했습니다.')
+    } catch {
+      setError('저장하지 못했습니다.')
     } finally {
       setSaving(false)
     }
@@ -143,8 +143,8 @@ export default function UrbanTrainingPopup({ userId, date, onAdded, onClose }: P
       await archiveUrbanTraining(w.id)
       await mutate(k.urbanTrainings())
       setSelected(null)
-    } catch (e) {
-      window.alert(e instanceof Error ? e.message : '삭제하지 못했습니다.')
+    } catch {
+      window.alert('삭제하지 못했습니다.')
     }
   }
 

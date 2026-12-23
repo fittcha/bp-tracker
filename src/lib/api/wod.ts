@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase'
+import { getJSON } from './http'
 
 // --- Types ---
 export type ScoreType = 'time' | 'amrap' | 'reps'
@@ -47,44 +47,6 @@ export const NAMED_WOD_PRESETS: WodPreset[] = [
 ]
 
 // --- CRUD Functions ---
-export async function getAllWodRecords(userId: string): Promise<WodRecord[]> {
-  const { data, error } = await supabase
-    .from('wod_records')
-    .select('*')
-    .eq('user_id', userId)
-    .order('recorded_at', { ascending: false })
-  if (error) {
-    if (error.code === 'PGRST205') return [] // 테이블 미생성(마이그레이션 PENDING) 시 빈 목록
-    throw error
-  }
-  return data || []
-}
-
-export async function getWodRecords(userId: string, wodName: string): Promise<WodRecord[]> {
-  const { data, error } = await supabase
-    .from('wod_records')
-    .select('*')
-    .eq('user_id', userId)
-    .eq('wod_name', wodName)
-    .order('recorded_at', { ascending: false })
-  if (error) {
-    if (error.code === 'PGRST205') return [] // 테이블 미생성(마이그레이션 PENDING) 시 빈 목록
-    throw error
-  }
-  return data || []
-}
-
-export async function createWodRecord(userId: string, record: Omit<WodRecord, 'id' | 'user_id' | 'created_at'>): Promise<WodRecord> {
-  const { data, error } = await supabase
-    .from('wod_records')
-    .insert({ user_id: userId, ...record })
-    .select()
-    .single()
-  if (error) throw error
-  return data
-}
-
-export async function deleteWodRecord(id: string) {
-  const { error } = await supabase.from('wod_records').delete().eq('id', id)
-  if (error) throw error
-}
+export const getAllWodRecords = (userId: string): Promise<WodRecord[]> => getJSON('getAllWodRecords', [userId])
+export const getWodRecords = (userId: string, wodName: string): Promise<WodRecord[]> => getJSON('getWodRecords', [userId, wodName])
+export { createWodRecord, deleteWodRecord } from './actions'

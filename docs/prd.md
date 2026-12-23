@@ -31,9 +31,10 @@
 
 - **인증 방식**: username + 4자리 PIN (Supabase 자체 인증 X)
 - **첫 로그인**: PIN 미설정 시 → PIN 설정 플로우 (입력 → 확인)
-- **자동 로그인**: 체크 시 localStorage, 미체크 시 sessionStorage
+- **세션**: 로그인하면 서버가 `user_sessions`에 세션을 만들고 httpOnly 쿠키 `rx_session`을 준다. 자동 로그인 체크 시 1년, 미체크 시 브라우저를 닫을 때까지. 브라우저 저장소의 사용자 정보는 화면 표시용이고 권한은 서버가 쿠키로만 판단한다.
 - **마지막 사용자명 기억**: 다음 로그인 시 자동 입력
 - **멀티유저**: `user_id` 컬럼으로 데이터 격리, 운동 템플릿/주차는 공유
+- **DB 접근**: 브라우저는 DB에 직접 붙지 않는다. 읽기는 `GET /api/data/[fn]`, 쓰기는 서버 액션(`src/lib/api/actions.ts`), 구현은 `src/lib/server/`. 서버만 `SUPABASE_SERVICE_ROLE_KEY`로 접근하고 소유자를 확인한다. (2026.12.22, `docs/worklog/2026-12-22-server-db.md`)
 
 
 ---
@@ -172,9 +173,9 @@ src/
 │   └── layout/             # Header, BottomNav, ClientLayout, AnnouncementPopup
 └── lib/
     ├── auth.ts             # 로그인/로그아웃
-    ├── supabase.ts         # Supabase 클라이언트
+    ├── server/             # DB 접근 구현(서버 전용): db, session, own, 도메인별 모듈
     ├── utils.ts            # 날짜, Phase, D-day 등 유틸
-    └── api/                # DB 접근 모듈
+    └── api/                # 화면이 쓰는 호출부(읽기 GET, 쓰기 actions.ts)와 타입
         ├── users.ts
         ├── workout-templates.ts
         ├── workout-logs.ts

@@ -24,16 +24,11 @@ export default function PinInput({ title, onComplete, error, onErrorReset }: Pin
 
   const handleDigit = useCallback((digit: string) => {
     if (error) return
-    setPin(prev => {
-      if (prev.length >= 4) return prev
-      const newPin = prev + digit
-      if (newPin.length === 4) {
-        // Defer onComplete to next tick so state updates first
-        setTimeout(() => onComplete(newPin), 0)
-      }
-      return newPin
-    })
-  }, [error, onComplete])
+    if (pin.length >= 4) return
+    const newPin = pin + digit
+    setPin(newPin)
+    if (newPin.length === 4) onComplete(newPin)
+  }, [error, pin, onComplete])
 
   const handleDelete = useCallback(() => {
     if (error) return
